@@ -1,0 +1,83 @@
+
+What user can do:
+    Sign up
+    Log ingit
+    View Pages (restricted)
+    Acc Settings
+    Post thread with categorie tag(s)
+    Comment on post
+    Like/dislike on post
+    search
+    filter posts
+
+
+Post Ranking
+    posts can have a reddit like "hot" ranking, that is based on upvotes and does down over time
+
+Categories
+    user can filter posts using categories, multiple categories can be selected
+
+Feature
+    each page should have x posts/comments, scrolling down stops but if "load more" is pressed then more messages load
+    abstract away all sql functoins into their own package
+
+
+Project segments for division:
+    html-css, design of home/post/user profile(?)
+    handlers, funcs that server html's to users
+    front-hot loading content (javascript), live communication with server
+
+    registering account
+    user authentication
+
+    user submitions, inserting to/updating database
+    user get requests, extracting data from database/filtering
+
+    sql database setup
+
+
+
+
+front to back
+    all pages:
+        username field
+        password field
+        submit login button
+        register button
+        cookies?
+
+    home page:
+        like post button
+        dislike post button
+        filter fields
+        searchbar content
+        submit search/filters button
+
+Alex:
+    I suggest all package names to be unique
+    remove all named return values from all functions! Named returns are the literal DEVIL!!!!!!!!!!!!!
+    we need to figure out where the default categories will be defined.
+    check if during an insert, if an error related to a later value makes it so that previous values remain in db, do we need to use a transaction?
+
+(Vag) 
+UPDATE: The bellow problem is fixed 
+Returns `add post: GetCategoryIdByName: sql: no rows in result` and abords the transaction
+QUESTION: At this stage we allow no categories is that desirable?
+
+CRASHING on linking categories after calling createPost() with categories that didn't exist.
+    2025/03/08 15:35:35 http: panic serving 127.0.0.1:40658: runtime error: invalid memory address or nil pointer dereference
+    goroutine 55 [running]:
+    net/http.(*conn).serve.func1()
+            /var/lib/snapd/snap/go/10866/src/net/http/server.go:1947 +0xbe
+    panic({0x913460?, 0xcfea00?})
+            /var/lib/snapd/snap/go/10866/src/runtime/panic.go:792 +0x132
+    forum/database/go-funcs.(*DataBase).createCategory(0xc000182fb0?, {0x98166f?, 0xc00019c6c0?})
+            /home/agioldas/Desktop/projects/forum/database/go-funcs/categories.go:36 +0x1ba
+    forum/database/go-funcs.(*DataBase).linkPostToCategories(0xc00011c180, 0xc000037260)
+            /home/agioldas/Desktop/projects/forum/database/go-funcs/categories.go:16 +0x7f
+    forum/database/go-funcs.(*DataBase).CreatePost(0xc00011c180, 0xc000183260)
+
+Vag: 
+    UPDATE/EDIT USER PROFILE, POST, COMMENT
+    When editing we need to find a way to distinguish between user has explicitly cleared the field "" and the user hasnt touched it null
+    For this I think we need to use pointers in out post, user and comment struct so when the pointer is nil we leave the value as is on db

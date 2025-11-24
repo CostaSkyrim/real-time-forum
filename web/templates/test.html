@@ -1,0 +1,219 @@
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generic Forum - Deprecated Test Page</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        /* Add some styling for better separation */
+        .section {
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .section h3 {
+            margin-top: 0;
+        }
+
+        .section input,
+        .section textarea,
+        .section select {
+            display: block;
+            margin-bottom: 10px;
+            width: 100%;
+            max-width: 300px;
+            padding: 5px;
+        }
+
+        .response {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+    </style>
+
+
+    <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
+    <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
+
+</head>
+
+<body>
+
+    <!-- Login Section -->
+    <div class="section">
+        <h3>Login</h3>
+        <button id="sendButtonLogin">LOGIN</button>
+        <p>Enter your username:</p>
+        <input type="text" id="loginUsername" placeholder="Username" value="exampleUser">
+        <p>Enter your password:</p>
+        <input type="password" id="loginPassword" placeholder="Password" value="examplePassword$45">
+        <div id="loginResponse" class="response"></div>
+    </div>
+
+    <!-- Register Section -->
+    <div class="section">
+        <h3>Register</h3>
+        <button id="sendButtonRegister">REGISTER</button>
+        <p>Choose a username:</p>
+        <input type="text" id="registerUsername" placeholder="Username" value="exampleUser">
+        <p>Choose a password:</p>
+        <input type="password" id="registerPassword" placeholder="Password" value="examplePassword$45">
+        <p>Repeat your password:</p>
+        <input type="password" id="registerPasswordRepeat" placeholder="Repeat Password" value="examplePassword$45">
+        <p>Enter your email:</p>
+        <input type="email" id="registerEmail" placeholder="Email" value="examplemaial@whatever.gr">
+        <div id="registerResponse" class="response"></div>
+    </div>
+
+    <!-- Logout Section -->
+    <div class="section">
+        <h3>Logout</h3>
+        <button id="sendButtonLogout">LOGOUT</button>
+        <div id="logoutResponse" class="response"></div>
+    </div>
+
+    <!-- Create Post Section -->
+    <div class="section">
+        <h3>Create Post</h3>
+        <button id="sendButtonCreatePost">CREATE POST</button>
+        <p>Enter the post title:</p>
+        <input type="text" id="postTitle" placeholder="Title" value="I just made a new post from the website! Yaay!">
+        <p>Enter the post body:</p>
+        <textarea id="postBody" placeholder="Body">This is just a test, please ignore</textarea>
+        <p>Enter categories (comma separated):</p>
+        <input type="text" id="postCategories" placeholder="Categories (comma separated)" value="dogs, technology">
+        <div id="createPostResponse" class="response"></div>
+    </div>
+
+    <!-- Create Comment Section -->
+    <div class="section">
+        <h3>Create Comment</h3>
+        <button id="sendButtonCreateComment">CREATE COMMENT</button>
+        <p>Enter the post ID:</p>
+        <input type="text" id="commentPostId" placeholder="Post ID" value="2">
+        <p>Enter the comment body:</p>
+        <textarea id="commentBody"
+            placeholder="Comment Body">This comment was made with the web button lets go!</textarea>
+        <div id="createCommentResponse" class="response"></div>
+    </div>
+
+    <!-- Vote Post Section -->
+    <div class="section">
+        <h3>Vote Post</h3>
+        <button id="sendButtonVotePost">VOTEPOST</button>
+        <p>Enter the post ID:</p>
+        <input type="text" id="votePostId" placeholder="Post ID" value="55">
+        <p>Choose your vote action:</p>
+        <select id="voteAction">
+            <option value="like">Like</option>
+            <option value="dislike">Dislike</option>
+            <option value="neutral">Neutral</option>
+        </select>
+        <div id="votePostResponse" class="response"></div>
+    </div>
+
+
+</body>
+
+<script>
+    async function sendJsonRequest(url, data, responseElement, refresh) {
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const responseData = await response.json(); // Assuming the server returns JSON
+                responseElement.textContent = `Success: ${JSON.stringify(responseData)}`;
+                if (refresh == true) {
+                    location.reload()
+                }
+            } else {
+                const responseData = await response.json();
+                responseElement.textContent = `Error: ${response.status} - ${response.statusText} - ${JSON.stringify(responseData)}`;
+            }
+        } catch (error) {
+            responseElement.textContent = `Error: ${error.message}`;
+        }
+    }
+
+
+
+    function addEventListenerIfExists(elementId, callback) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.addEventListener("click", callback);
+        }
+    }
+
+    // Login
+    addEventListenerIfExists("sendButtonLogin", function () {
+        const data = {
+            username: document.getElementById("loginUsername").value,
+            password: document.getElementById("loginPassword").value
+        };
+        sendJsonRequest("/login", data, document.getElementById("loginResponse"), true);
+    });
+
+    // Register
+    addEventListenerIfExists("sendButtonRegister", function () {
+        const data = {
+            username: document.getElementById("registerUsername").value,
+            password: document.getElementById("registerPassword").value,
+            passwordRepeat: document.getElementById("registerPasswordRepeat").value,
+            email: document.getElementById("registerEmail").value
+        };
+        sendJsonRequest("/signup", data, document.getElementById("registerResponse"), false);
+    });
+
+    // Logout
+    addEventListenerIfExists("sendButtonLogout", function () {
+        sendJsonRequest("/logout", {}, document.getElementById("logoutResponse"), true);
+    });
+
+
+
+    // Create Post
+    addEventListenerIfExists("sendButtonCreatePost", function () {
+        const data = {
+            title: document.getElementById("postTitle").value,
+            body: document.getElementById("postBody").value,
+            post_img: "",
+            categories: document.getElementById("postCategories").value.split(",").map(category => category.trim())
+        };
+        sendJsonRequest("/createpost", data, document.getElementById("createPostResponse"), false);
+    });
+
+
+    // Create Comment
+    addEventListenerIfExists("sendButtonCreateComment", function () {
+        const data = {
+            post_id: parseInt(document.getElementById("commentPostId").getAttribute("data-post-id")),
+            body: document.getElementById("commentBody").value
+        };
+        sendJsonRequest("/createcomment", data, document.getElementById("createCommentResponse"), true);
+    });
+
+
+    // Vote Post
+    addEventListenerIfExists("sendButtonVotePost", function () {
+        const data = {
+            id: parseInt(document.getElementById("votePostId").value),
+            action: document.getElementById("voteAction").value
+        };
+        sendJsonRequest("/votepost", data, document.getElementById("votePostResponse"), false);
+    });
+
+</script>
+
+</html>

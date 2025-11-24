@@ -1,0 +1,81 @@
+Here are compiled all the project's features that are or are not complete
+
+
+Core Features
+DONE        User Authentication
+DONE        Registration (email, username, password) with unique email validation.
+DONE        Store passwords encrypted (bcrypt for bonus).
+DONE        Login/logout with session cookies (expiration required).
+DONE        Error handling for invalid credentials.
+DONE        (Bonus) Use UUID for sessions.
+DONE        Database (SQLite)
+DONE        Create tables: users, posts, comments, categories, likes/dislikes.
+DONE        Implement CRUD queries (CREATE, INSERT, SELECT).
+        Design ER diagram for structure.
+DONE        Posts & Comments
+DONE        Only registered users can create posts/comments.
+PROGRESS        Posts can have ≥1 category (user-defined).
+DONE        All users (including guests) can view posts/comments.
+DONE        Likes/Dislikes
+DONE        Only registered users can like/dislike posts/comments.
+DONE        Display like dislike counts to all users.
+
+
+Filtering
+        Filter posts by:
+PROGRESS        Categories (all users).
+??        Created by user (registered only).
+??        Liked by user (registered only).
+??        Error Handling
+DONE        HTTP status codes (404, 500, etc.).
+??        Handle database/technical errors (duplicate email, empty posts, etc.).
+        Docker
+        Containerize the forum app.
+        Include dependencies in the image.
+
+
+Security Essentials
+DONE        Implement HTTPS (SSL/TLS, self-signed or CA cert).
+DONE        Configure secure cipher suites.
+DONE        Rate limiting (login attempts, API calls).
+DONE        Encrypt passwords (bcrypt).
+        (Bonus) Encrypt the entire database.
+DONE        Secure sessions (UUID cookies, server-side storage).
+
+Extended Features
+PROGRESS        Notifications
+PROGRESS        Alerts when posts are liked/disliked or commented on.
+PROGRESS        Activity Page
+        Track and display:
+?        User’s posts.
+?        Liked/disliked posts/comments.
+?        User’s comments (with post context).
+
+Moderation
+PROGRESS        Users can edit/delete their own posts/comments.
+DONE        Role-based access (mods/admins):
+PROGRESS        Delete/report posts.
+        Manage categories.
+PROGRESS        Handle flagged content.
+
+
+OAuth
+DONE        Google
+DONE        GitHub OAuth login.
+
+
+Image Uploads
+DONE        Allow image attachments (JPEG/PNG/GIF, max 20MB). DONE
+DONE        Display images in posts. DONE
+DONE        Diplay image in user profile. DONE
+????        Validate/compress images. [OPTIONAL]
+
+Code & Testing
+        Follow Go best practices (structure, env vars).
+PROGRESS        Write unit tests (auth, DB, rate limiting).DONE        Use allowed packages only (sqlite3, bcrypt, uuid).
+PROGRESS        Optimize queries (no unnecessary fetching).
+        Deployment
+        Dockerfile with lean dependencies.
+        (Bonus) Helper scripts for build/run.
+
+
