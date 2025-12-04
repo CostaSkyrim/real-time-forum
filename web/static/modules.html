@@ -6,33 +6,22 @@
     <!-- SEARCHBAR -->
     <a href="/" id="home-btn" class="search-btn">Home</a>
 
-
-     <!-- <a href="/" class="search-btn" style="margin-left: 20px;">Home</a> -->
-
-
     <div style="margin-left: 36%; transform: translateY(-10px);"></div>
 
-    <!-- <div class="search-bar"></div> -->
+    <!-- SEARCH BAR -->
     <input class="search-bar" id="search-query" type="text" style="margin-left: 10px;" placeholder="Search post titles">
     <button id="search-button" class="search-btn">Search</button>
-    </div>
-</header>
 
+    <!-- USER ACTIONS - RIGHT SIDE OF HEADER -->
+    <div class="header-user-actions">
+        {{if .IsLoggedIn}}
+        <!-- PROFILE IMAGE -->
+        <a href="/profile/{{.ActiveUsername}}" class="profile-link">
+            <img src="/image/{{.ActiveProfilePic}}" alt="{{.ActiveUsername}}'s profile picture" class="profile-img">
+        </a>
 
-<!-- RIGHT BLOCK -->
-<div class="right-block" id="right-block">
-            <script>
-                const username = "{{.ActiveUsername}}";
-                let profilePicUrl = "/image/{{.ActiveProfilePic}}";
-                if (profilePicUrl.includes("http")){
-                    profilePicUrl = profilePicUrl.substring(7); // Similar to slice
-                }
-                
-            </script>
-    {{if .IsLoggedIn}}
-    <div class="sticky-note buttons-note" id="sticky-note buttons-note">
-        
-        <a href="/notificationfeed"> <!-- Make it a link to the notifications page -->
+        <!-- NOTIFICATIONS BELL -->
+        <a href="/notificationfeed" class="notifications-link">
             <button id="notifications-button"
                 class="notifications-button {{if .NotificationAlert}}notification-active{{end}}">
                 <i class="fa-solid fa-bell"></i>
@@ -41,52 +30,40 @@
                 </span>
             </button>
         </a>
-        <!-- <button class="darkmode-button"><i class="fa-solid fa-moon"></i></button>
-        <button class="settings-button"><i class="fa-solid fa-gear"></i></button> -->
-        
-        <!-- <button class="darkmode-button"><i class="fa-solid fa-moon"></i></button> -->
-        
-    </div>
-    {{end}}
-    
 
-    <div class="sticky-note login-note" id="sticky-note login-note">
-        {{if .IsLoggedIn}}
-        <!-- If logged in, show the logged-in user info -->
-        <p class="logged-in">Logged in as '{{.ActiveUsername}}'</p>
-        {{else}}
-        <!-- If not logged in, show the Log In button -->
-        <button id="auth-btn" class="login-btn">Log In</button>
-        {{end}}
-    </div>
-    <div class="sticky-note register-note">
-        {{if .IsLoggedIn}}
-        <!-- If logged in, show the Log Out button -->
-        <button id="sendButtonLogout">Log Out</button>
-        <button id="sendButtonLogoutAllElse">Log Out From All Else</button>
-        <!-- <div id="logoutResponse" class="response"></div> -->
-        {{else}}
-        <!-- If not logged in, show the Register button -->
-        <button id="open-register">Register</button>
-        {{end}}
-    </div>
-    <div class="sticky-note create-post-note {{if not .IsLoggedIn}}hidden{{end}}">
-        <a href="/postform"><button class="post-btn">Create Post</button></a>
-    </div>
-            {{ if gt .ActiveUserRole 1 }}
-    <div class="sticky-note add-remove-categories">
-        <a href="/removedposts"><button class="post-btn">Removed Posts</button></a>
-        <a href="/removedcomments"><button class="post-btn">Removed Comments</button></a>
-        <a href="/reportedposts"><button class="post-btn">Reported Posts</button></a>
-        <a href="/reportedcomments"><button class="post-btn">Reported Comments</button></a>
-           {{ if gt .ActiveUserRole 2 }}
-            <a href="/superreports"><button class="post-btn">Super Reports</button></a>
-             <a href="/editcategories"><button class="post-btn">Edit Categories</button></a>   
-                {{ end }}
-    </div>
-       {{ end }}
-</div>
+        <!-- CREATE POST BUTTON -->
+        <a href="/postform" class="create-post-link">
+            <button class="post-btn">Create Post</button>
+        </a>
 
+        <!-- LOGOUT BUTTONS -->
+        <div class="logout-actions">
+            <button id="sendButtonLogout" class="logout-btn">Log Out</button>
+            <button id="sendButtonLogoutAllElse" class="logout-all-btn">Log Out All Else</button>
+        </div>
+        {{else}}
+        <!-- LOGIN & REGISTER BUTTONS -->
+        <div class="auth-actions">
+            <button id="auth-btn" class="login-btn">Log In</button>
+            <button id="open-register" class="register-btn">Register</button>
+        </div>
+        {{end}}
+
+        <!-- MODERATOR/ADMIN LINKS (if applicable) -->
+        {{ if gt .ActiveUserRole 1 }}
+        <div class="mod-actions">
+            {{ if gt .ActiveUserRole 2 }}
+            <a href="/superreports"><button class="mod-btn">Super Reports</button></a>
+            <a href="/editcategories"><button class="mod-btn">Edit Categories</button></a>
+            {{ end }}
+            <a href="/removedposts"><button class="mod-btn">Removed Posts</button></a>
+            <a href="/removedcomments"><button class="mod-btn">Removed Comments</button></a>
+            <a href="/reportedposts"><button class="mod-btn">Reported Posts</button></a>
+            <a href="/reportedcomments"><button class="mod-btn">Reported Comments</button></a>
+        </div>
+        {{ end }}
+    </div>
+</header>
 
 <!-- generic error popup -->
 <template id="error-popup-template">
@@ -104,7 +81,6 @@
         </div>
     </div>
 </template>
-
 
 <!-- MODALS -->
 <div id="modals-module">
@@ -211,41 +187,96 @@
     </div>
 </div>
 
-
-
-
-<!-- Active user reference elements
-<div id="active-user-role" data-value="0" style="display: none;"></div>
-<div id="active-user-name" data-value="" style="display: none;"></div> -->
-
-
-
 <script>
     document.addEventListener("DOMContentLoaded", function () {
+        // Modal elements
+        const loginModal = document.getElementById("login-modal");
+        const registerModal = document.getElementById("register-modal");
+        const modalBackdrop = document.getElementById("modal-backdrop");
+        const closeButtons = document.querySelectorAll(".close, .close-login");
+
+        // Buttons that open modals
+        const authBtn = document.getElementById("auth-btn");
+        const openRegisterBtn = document.getElementById("open-register");
+        const signInLink = document.getElementById("sign-in-link");
         const signUpLink = document.querySelector(".signup-link");
-        const registerButton = document.getElementById("open-register");
-        const loginModal = document.getElementById("login-modal"); // Get the login modal
-        const registerModal = document.getElementById("register-modal"); // Get the register modal
 
-        if (signUpLink && registerButton) {
-            signUpLink.addEventListener("click", function (event) {
-                event.preventDefault(); // Stop default navigation behavior
-                registerButton.dispatchEvent(new Event("click", { bubbles: true }));
-
-                // Close the login modal
-                if (loginModal) {
-                    loginModal.style.display = "none";
-                }
+        // Open Login Modal
+        if (authBtn) {
+            authBtn.addEventListener("click", function () {
+                openModal(loginModal);
             });
+        }
+
+        // Open Register Modal
+        if (openRegisterBtn) {
+            openRegisterBtn.addEventListener("click", function () {
+                openModal(registerModal);
+            });
+        }
+
+        // Close modals when clicking X
+        closeButtons.forEach(button => {
+            button.addEventListener("click", function () {
+                closeAllModals();
+            });
+        });
+
+        // Close modals when clicking backdrop
+        if (modalBackdrop) {
+            modalBackdrop.addEventListener("click", function () {
+                closeAllModals();
+            });
+        }
+
+        // Switch from Register to Login modal
+        if (signInLink) {
+            signInLink.addEventListener("click", function (e) {
+                e.preventDefault();
+                closeAllModals();
+                openModal(loginModal);
+            });
+        }
+
+        // Switch from Login to Register modal
+        if (signUpLink) {
+            signUpLink.addEventListener("click", function (e) {
+                e.preventDefault();
+                closeAllModals();
+                openModal(registerModal);
+            });
+        }
+
+        // Close modals with Escape key
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                closeAllModals();
+            }
+        });
+
+        // Modal functions
+        function openModal(modal) {
+            if (modal) {
+                modal.style.display = "block";
+                if (modalBackdrop) {
+                    modalBackdrop.style.display = "block";
+                }
+                document.body.classList.add("modal-open");
+            }
+        }
+
+        function closeAllModals() {
+            if (loginModal) loginModal.style.display = "none";
+            if (registerModal) registerModal.style.display = "none";
+            if (modalBackdrop) modalBackdrop.style.display = "none";
+            document.body.classList.remove("modal-open");
         }
 
         // Password Visibility Toggle
         function togglePassword(inputId) {
             const input = document.getElementById(inputId);
-            if (input.type === "password") {
-                input.type = "text";
-            } else {
-                input.type = "password";
+            if (input) {
+                input.type = input.type === "password" ? "text" : "password";
             }
         }
 
@@ -256,38 +287,5 @@
                 togglePassword(inputId);
             });
         });
-
-        // Redirect Sign In link to open Login Modal
-        const signInLink = document.getElementById("sign-in-link");
-
-        if (signInLink && loginModal && registerModal) {
-            signInLink.addEventListener("click", function () {
-                registerModal.style.display = "none";
-                loginModal.style.display = "block";
-            });
-        }
     });
-
-    // Add link and profile pic on log in
-    document.addEventListener("DOMContentLoaded", function() {
-    const profileContainer = document.getElementById("sticky-note buttons-note");
-    if (profileContainer && username && profilePicUrl) {
-        const link = document.createElement("a");
-        link.href = `/profile/${username}`;
-
-        const img = document.createElement("img");
-        img.src = profilePicUrl;
-        img.alt = `${username}'s profile picture`;
-        img.style.width = "40px";
-        img.style.height = "40px";
-        img.style.borderRadius = "50%";
-        img.style.verticalAlign = "middle";
-        img.style.marginRight = "8px";
-
-        link.appendChild(img);
-        profileContainer.appendChild(link);
-    }
-    });
-
 </script>
-

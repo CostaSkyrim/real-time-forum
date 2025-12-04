@@ -1,21 +1,9 @@
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", function() {
 
     // Load Header
     const headerModule = document.getElementById("header-module");
     const headerContainer = document.getElementById("header-container");
     headerContainer.appendChild(headerModule) // This RELOCATES the element
-    
-    // Right block
-    const rightBlock = document.getElementById("right-block");
-    const rightBlockContainer = document.getElementById("right-block-container");
-    rightBlockContainer.appendChild(rightBlock)
-
-    // Load Modals
-    const modalsModule = document.getElementById("modals-module");
-    const modalsContainer = document.getElementById("modals-container");
-    modalsContainer.appendChild(modalsModule)
-    
-
 
     initModals(); // Initialize modal functions AFTER loading
 
@@ -64,7 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (closeLoginBtn) closeLoginBtn.addEventListener("click", () => closeModal(loginModal));
 
         // Close modal if clicking outside (on backdrop)
-        window.addEventListener("click", function (event) {
+        window.addEventListener("click", function(event) {
             if (event.target === backdrop) {
                 closeModal(registerModal);
                 closeModal(loginModal);
@@ -73,7 +61,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Handle form submissions
         if (registerSubmitBtn) {
-            registerSubmitBtn.addEventListener("click", function () {
+            registerSubmitBtn.addEventListener("click", function() {
                 const username = document.getElementById("username").value;
                 const password = document.getElementById("password").value;
 
@@ -84,7 +72,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (loginSubmitBtn) {
-            loginSubmitBtn.addEventListener("click", function () {
+            loginSubmitBtn.addEventListener("click", function() {
                 const username = document.getElementById("loginUsername").value;
                 const password = document.getElementById("loginPassword").value;
 
@@ -95,7 +83,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
     }
-    
+
 
 });
 
