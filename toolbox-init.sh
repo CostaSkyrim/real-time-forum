@@ -4,30 +4,21 @@ echo "=========================================="
 echo "  Forum Development Toolbox"
 echo "=========================================="
 
-echo "Creating/entering toolbox 'forum-dev'..."
+echo "Setting up toolbox 'forum-dev'..."
 
-# Create or enter toolbox
-toolbox create forum-dev -y -c 2>/dev/null || echo "Toolbox exists, entering..."
+# Check if toolbox exists, create if not
+if ! toolbox list | grep -q "forum-dev"; then
+    echo "Creating toolbox 'forum-dev'..."
+    toolbox create forum-dev -y
+else
+    echo "Toolbox 'forum-dev' already exists."
+fi
 
-# Run setup inside toolbox
-toolbox run -c forum-dev /bin/bash -c "
-    echo '=== Installing dependencies ==='
-    sudo dnf install -y golang sqlite openssl make git podman docker curl
-    
-    echo ''
-    echo '=== Ready! ==='
-    echo 'Your project directory: /home/\$USER/projects/forum'
-    echo ''
-    echo 'To work on your project:'
-    echo '1. toolbox enter forum-dev'
-    echo '2. Copy your project files to ~/projects/forum/'
-    echo '3. Run your scripts normally'
-    echo ''
-"
+echo "=== Installing dependencies ==="
+toolbox run -c forum-dev sudo dnf install -y golang sqlite openssl make git podman docker curl
 
 echo ""
-echo "Toolbox ready! To start working:"
-echo "1. toolbox enter forum-dev"
-echo "2. Navigate to your project"
-echo "3. Run your existing scripts"
+echo "=== Ready! ==="
+echo "To work on your project:"
+echo "toolbox enter forum-dev"
 echo ""
