@@ -35,7 +35,7 @@ $RUNTIME stop "$CONTAINER_NAME" 2>/dev/null || true
 $RUNTIME rm "$CONTAINER_NAME" 2>/dev/null || true
 
 # Build fresh image
-make gen-certs
+# make gen-certs
 
 echo "Building Docker image '$IMAGE_NAME'..."
 $RUNTIME build -t "$IMAGE_NAME" .
