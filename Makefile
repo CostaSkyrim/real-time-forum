@@ -1,4 +1,4 @@
-.PHONY: run gitDB db-init db-reset db-clean quickstart cleanstart db-populate
+.PHONY: run gitDB db-init db-reset db-clean quickstart cleanstart db-populate check-deps install-deps setup
 DB_FOLDER=data
 DB_FILE=data/forum.db
 FORUM_SCHEMA=sql/schema.sql
@@ -93,3 +93,48 @@ db-test:
 	fi
 	# go test ./persistence/database
 
+# Platform detection
+UNAME_S := $(shell uname -s)
+LINUX_DEPS = sqlite3 openssl build-essential
+MAC_DEPS = sqlite3 openssl
+
+# Check dependencies
+check-deps:
+	@echo "Checking dependencies..."
+	@which go >/dev/null || (echo "Go is not installed. Run make install-deps" && exit 1)
+	@which sqlite3 >/dev/null || (echo "sqlite3 is not installed. Run make install-deps" && exit 1)
+	@which openssl >/dev/null || (echo "openssl is not installed. Run make install-deps" && exit 1)
+	@echo "All dependencies are installed."
+
+# Install dependencies
+install-deps:
+	@echo "Installing dependencies for $(UNAME_S)..."
+	@if [ "$(UNAME_S) = "Linux" ]; then \
+		if command -v apt-get >/dev/null; then
+			sudo apt-get update && sudo apt-get install -y $(LINUX_DEPS); \
+		elif command -v yum >/dev/null; then \
+			sudo yum install -y sqlite3 openssl-devel gcc; \
+		elif command -v apk >/dev/null; then \
+			sudo apk add sqlite3 openssl build-base; \
+		else \
+			echo "Unsupported Linux package manager."
+			exit 1; \
+		fi \
+	elif [ "$(UNAME_S) = "Darwin" ]; then \
+		if command -v brew >/dev/null; then \
+			brew install sqlite3 openssl; \
+		else \
+			echo "Please install Homebrew first"; \
+			exit 1; \
+		fi \
+	else \
+		echo "Unsupported OS, please install sqlite3 and openssl manually"; \
+		exit 1; \
+	fi
+	@echo "Dependencies installed."
+
+# One time setup
+setup: install-deps
+	@$(MAKE) gen-certs
+	@$(MAKE) db-init
+	@echo "Setup complete!"
