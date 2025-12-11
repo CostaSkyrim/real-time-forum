@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forum SPA</title>
+
+    <!-- All your CSS files -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="/static/styleHome.css">
+    <link rel="stylesheet" href="/static/styleModals.css">
+    <link rel="stylesheet" href="/static/styleCreatePost.css">
+    <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
+
+    <style>
+        /* SPA-specific styles */
+        .loading {
+            padding: 50px;
+            text-align: center;
+            font-size: 18px;
+            color: #666;
+        }
+
+        .error {
+            padding: 50px;
+            text-align: center;
+            color: #d32f2f;
+        }
+
+        /* Ensure content container is ready */
+        #app-content {
+            min-height: 400px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Auth status containers (will be updated dynamically) -->
+    <div id="auth-status" data-logged-in="false" style="display: none;"></div>
+    <div id="active-user-role" data-value="0" style="display: none;"></div>
+    <div id="active-user-name" data-value="" style="display: none;"></div>
+
+    <!-- Header will be loaded dynamically from first page load -->
+    <div id="header-container"></div>
+
+    <!-- Main content area -->
+    <div id="app-content">
+        <!-- Initial content will be loaded here -->
+        <div class="loading">Loading forum...</div>
+    </div>
+
+    <!-- Modals container (will be populated from first page) -->
+    <div id="modals-container"></div>
+
+    <!-- Load router FIRST, then other scripts -->
+    <script src="/js/router.js"></script>
+
+    <script>
+        // Function to load scripts in order
+        function loadScripts(scripts, callback) {
+            if (scripts.length === 0) {
+                if (callback) callback();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = scripts[0];
+            script.onload = () => {
+                loadScripts(scripts.slice(1), callback);
+            };
+            script.onerror = (error) => {
+                console.error('Failed to load script:', scripts[0], error);
+                loadScripts(scripts.slice(1), callback);
+            };
+            document.head.appendChild(script);
+        }
+
+        // Load scripts in correct order
+        document.addEventListener('DOMContentLoaded', () => {
+            const requiredScripts = [
+                '/js/router.js',           // MUST LOAD FIRST
+                '/js/sendJsonReq.js',      // Depends on router
+                '/js/SseNotification.js',  // Depends on sendJsonReq
+                '/js/loadComponent.js'     // Depends on everything
+            ];
+
+            loadScripts(requiredScripts, () => {
+                console.log('All core scripts loaded');
+
+                // Give scripts a moment to initialize
+                setTimeout(() => {
+                    if (window.router && window.router.loadPage) {
+                        router.loadPage(window.location.pathname, false);
+                    } else {
+                        console.error('Router failed to initialize');
+                        document.getElementById('app-content').innerHTML =
+                            '<div class="error">Failed to load application. Please refresh.</div>';
+                    }
+                }, 100);
+            });
+        });
+
+        // When new content loads, load page-specific scripts
+        document.addEventListener('spa-content-loaded', () => {
+            const path = window.location.pathname;
+
+            const pageScripts = [];
+
+            // Add page-specific scripts
+            if (path === '/' || path === '/index') {
+                pageScripts.push('/js/IndexHomeScript.js');
+                pageScripts.push('/js/elementConstructor.js');
+            } else if (path.startsWith('/post/')) {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/ShowPost.js');
+                pageScripts.push('/js/IndexPostScript.js');
+                pageScripts.push('/js/CommentDelegator.js');
+            } else if (path === '/notificationfeed') {
+                pageScripts.push('/js/NotificationsPage.js');
+                pageScripts.push('/js/elementConstructor.js');
+            } else if (path.startsWith('/superreport/')) {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/SuperReportScript.js');
+            } else if (path === '/superreports') {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/IndexSuperReportsScript.js');
+            } else if (path === '/reportedposts') {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/IndexReportedPostsScript.js');
+            } else if (path === '/reportedcomments') {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/IndexReportedCommentsScript.js');
+                pageScripts.push('/js/CommentDelegator.js');
+            } else if (path === '/removedposts') {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/IndexRemovedPostsScript.js');
+            } else if (path === '/removedcomments') {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/IndexRemovedCommentsScript.js');
+                pageScripts.push('/js/CommentDelegator.js');
+            } else if (path.startsWith('/profile/')) {
+                pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/userActivity.js');
+            }
+
+            loadScripts(pageScripts, () => {
+                console.log('Page scripts loaded for:', path);
+            });
+        });
+    </script>
+</body>
+
+</html>
