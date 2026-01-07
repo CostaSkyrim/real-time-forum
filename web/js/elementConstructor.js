@@ -521,13 +521,20 @@ async function fetchPosts(count, page) {
     const activeFilter = document.querySelector('#filtering .active');
     const activeSort = document.querySelector('#sorting .active');
 
+    // Get selected categories from the DOM instead of relying on a global variable
+    const selectedCategoriesContainer = document.getElementById('selected-categories-container');
+    let selectedCategories = [];
+    if (selectedCategoriesContainer && selectedCategoriesContainer.style.display !== 'none') {
+        selectedCategories = Array.from(selectedCategoriesContainer.querySelectorAll('.selected-category-box')).map(box => box.textContent.trim());
+    }
+
     const data = {
         count: count,
         page: page,
         filter_type: activeFilter?.dataset.value || 'all',
         sort_type: activeSort?.dataset.value || 'hot',
         search_query: document.getElementById("search-query")?.value || '',
-        categories: typeof selectedCategories !== 'undefined' ? selectedCategories : []
+        categories: selectedCategories
     };
 
     const responseElement = document.createElement('div');

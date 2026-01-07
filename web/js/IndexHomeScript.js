@@ -1,28 +1,25 @@
 function initializePageScript() {
     let selectedCategories = [];
 
-    // Document ready event listener to initialize all interactions
-    document.addEventListener('DOMContentLoaded', () => {
-        initializeButtonGroups();      // Initialize button groups (filtering and sorting)
-        initializeCategorySelection(); // Initialize category selection
-        initializeSidebarToggle();     // Initialize sidebar toggle behavior
-    });
+    initializeButtonGroups();      // Initialize button groups (filtering and sorting)
+    initializeCategorySelection(); // Initialize category selection
+    initializeSidebarToggle();     // Initialize sidebar toggle behavior
 
     // Function to initialize the filtering and sorting button groups
     function initializeButtonGroups() {
-        // Add event listeners to both button groups
+        // Use event delegation on the button group containers
         document.querySelectorAll('.button-group').forEach(group => {
-            group.querySelectorAll('button').forEach(button => {
-                // Set up click listener for each button in the group
-                button.addEventListener('click', (event) => {
-                    event.preventDefault(); // Prevent default behavior if necessary
+            group.addEventListener('click', (event) => {
+                const button = event.target.closest('button');
+                if (!button) return;
+                
+                event.preventDefault();
 
-                    // Handle the active state toggle for the clicked button
-                    handleActiveState(group, button);
+                // Handle the active state toggle for the clicked button
+                handleActiveState(group, button);
 
-                    // Call the existing searchButtonHandler function
-                    searchButtonHandler();
-                });
+                // Call the existing searchButtonHandler function
+                searchButtonHandler();
             });
         });
 
