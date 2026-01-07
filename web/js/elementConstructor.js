@@ -527,7 +527,7 @@ async function fetchPosts(count, page) {
         filter_type: activeFilter?.dataset.value || 'all',
         sort_type: activeSort?.dataset.value || 'hot',
         search_query: document.getElementById("search-query")?.value || '',
-        categories: selectedCategories
+        categories: typeof selectedCategories !== 'undefined' ? selectedCategories : []
     };
 
     const responseElement = document.createElement('div');
@@ -730,10 +730,12 @@ async function fetchComments(count, page, postId, sortType) {
     
     try {
         await sendJsonRequest("/commentlist", data, responseElement, false)
-        return JSON.parse(responseElement.textContent).data.comments
+        const parsed = JSON.parse(responseElement.textContent);
+        const comments = parsed?.data?.comments;
+        return comments || [];
     } catch (err) {
         console.error("Error:", err);
-        throw err; // Re-throw to let caller handle it
+        return []; // Return empty array on error instead of throwing
     }
 
 

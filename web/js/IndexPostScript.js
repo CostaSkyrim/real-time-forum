@@ -13,12 +13,10 @@ function initializePageScript() {
                             const activeUserRole = document.getElementById('active-user-role').dataset.value
                             const activeUserName = document.getElementById('active-user-name').dataset.value
 
-                            if (moreComments.length == 0) {
+                            if (!moreComments || moreComments.length == 0) {
                                 window.stopLoadingComments = true;
                             } else {
-                                if (moreComments) {
-                                    appendComments(moreComments, activeUserRole, activeUserName);
-                                }
+                                appendComments(moreComments, activeUserRole, activeUserName);
                             }
                         })
                         .catch(error => {

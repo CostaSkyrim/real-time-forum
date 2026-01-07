@@ -117,7 +117,11 @@ function showSuccPopup(message, duration = 3000) {
 function addEventListenerIfExists(elementId, eventType, callback) {
     const element = document.getElementById(elementId);
     if (element) {
-        element.addEventListener(eventType, (event) => {
+        // Clone and replace to remove all old listeners
+        const newElement = element.cloneNode(true);
+        element.parentNode.replaceChild(newElement, element);
+        
+        newElement.addEventListener(eventType, (event) => {
             callback(event); // Vag: returning callback event to the callerhere
         });
     } else {
@@ -128,7 +132,11 @@ function addEventListenerIfExists(elementId, eventType, callback) {
 
         // Add event listener to each
         elements.forEach(element => {
-            element.addEventListener(eventType, (event) => {
+            // Clone and replace to remove all old listeners
+            const newElement = element.cloneNode(true);
+            element.parentNode.replaceChild(newElement, element);
+            
+            newElement.addEventListener(eventType, (event) => {
                 callback(event); // Vag: returning callback event to the callerhere
             });
         });
@@ -276,7 +284,7 @@ function hookAllButtons() {
             formData.append("categories", category);
         }
 
-        sendJsonRequest("/createpost", formData, document.getElementById("createPostResponse"), false);
+        sendJsonRequest("/createpost", formData, document.getElementById("createPostResponse"), true);
     });
 
     // Create Comment
