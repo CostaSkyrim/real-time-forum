@@ -19,6 +19,11 @@ async function sendJsonRequest(url, data, responseElement, refresh) {
                 showSuccPopup(`${responseData.message}`);
             }
 
+            // Close modals after successful login/signup
+            if ((url === "/login" || url === "/signup") && typeof closeAllModals !== 'undefined') {
+                closeAllModals();
+            }
+
             if (refresh === true) {
                 // For SPA: instead of full refresh, check if we should navigate
                 if (typeof router !== 'undefined' && router.navigate) {
@@ -209,7 +214,11 @@ function hookAllButtons() {
             username: document.getElementById("registerUsername").value,
             password: document.getElementById("registerPassword").value,
             passwordRepeat: document.getElementById("registerPasswordRepeat").value,
-            email: document.getElementById("registerEmail").value
+            email: document.getElementById("registerEmail").value,
+            firstName: document.getElementById("registerFirstName").value,
+            lastName: document.getElementById("registerLastName").value,
+            age: parseInt(document.getElementById("registerAge").value) || 0,
+            gender: parseInt(document.getElementById("registerGender").value) || 1
         };
 
         if (data.username == "" || data.password == "" || data.passwordRepeat == "" || data.email == "") {
@@ -217,7 +226,7 @@ function hookAllButtons() {
             return
         }
 
-        sendJsonRequest("/signup", data, document.getElementById("registerResponse"), false);
+        sendJsonRequest("/signup", data, document.getElementById("registerResponse"), true);
     });
 
     // Logout

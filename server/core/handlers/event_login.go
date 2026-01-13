@@ -110,7 +110,7 @@ func login(db *database.DataBase, username, password string) (*config.User, erro
 
 	user, err := db.GetAuthUserByUserName(username)
 	if err != nil {
-		return nil, fmt.Errorf("login: problem fidning auth user: %w", err)
+		return nil, fmt.Errorf("login: problem finding auth user: %w", err)
 	}
 
 	hashedPass := utils.HashPass(password, user.Salt, Configuration.XorKey)

@@ -38,8 +38,8 @@ const ()
 const (
 	ADD_USER = `
     INSERT INTO User 
-    (UserName, Email, PasswordHash, ProfilePic, Bio, Role, Salt) 
-    VALUES (?, ?, ?, ?, ?, ?, ?);`
+    (UserName, Email, PasswordHash, ProfilePic, Bio, Role, Salt, Age, Gender, FirstName, LastName) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
 
 	UPDATE_ROLE = `
     UPDATE User
@@ -49,8 +49,8 @@ const (
 
 	ADD_OAUTH_USER = `
     INSERT INTO User 
-    (UserName, Email, PasswordHash, ProfilePic, Bio, Role, OAuthSub, Salt) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?);`
+    (UserName, Email, PasswordHash, ProfilePic, Bio, Role, OAuthSub, Salt, Age, Gender, FirstName, LastName) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`
 
 	UPDATE_BIO_AND_PIC = `
     UPDATE User SET (Bio, ProfilePic) = (?, ?) WHERE Id = ?`

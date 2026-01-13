@@ -100,9 +100,10 @@ function initModals() {
     if (loginSubmitBtn) {
         loginSubmitBtn.addEventListener("click", function() {
             const username = document.getElementById("loginUsername").value;
+            const email = document.getElementById("loginEmail").value;
             const password = document.getElementById("loginPassword").value;
 
-            if (username && password) {
+            if ((username || email) && password) {
                 closeModal(loginModal);
             }
         });

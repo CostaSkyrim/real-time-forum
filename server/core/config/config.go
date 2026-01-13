@@ -13,6 +13,10 @@ type User struct {
 	ProfilePic   *string   `json:"profile_pic"`
 	Description  string    `json:"description"`
 	Bio          *string   `json:"bio"`
+	Age          int       `json:"age"`
+	Gender       int       `json:"gender"`
+	FirstName    string    `json:"first_name"`
+	LastName     string    `json:"last_name"`
 	TotalKarma   int64     `json:"total_karma"`
 	Created      time.Time `json:"created"`
 	Role         int       `json:"role"`

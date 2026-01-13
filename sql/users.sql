@@ -5,6 +5,10 @@ CREATE TABLE User (
     PasswordHash TEXT NOT NULL,
     ProfilePic TEXT,
     Bio TEXT,
+    Age INTEGER CHECK (Age >= 18 AND Age <= 130) NOT NULL,
+    Gender INTEGER CHECK (Gender IN (1, 2, 3)) NOT NULL, -- 1:male, 2:female, 3:other
+    FirstName TEXT NOT NULL,
+    LastName TEXT NOT NULL,
     TotalKarma INTEGER NOT NULL DEFAULT 0,
     Created TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     Removed INTEGER CHECK (Removed IN (1, 0)) DEFAULT 0,

@@ -47,6 +47,10 @@ func (db *DataBase) AddUser(u *config.User) (int64, error) {
 		u.Bio,
 		u.Role,
 		u.Salt,
+		u.Age,
+		u.Gender,
+		u.FirstName,
+		u.LastName,
 	)
 
 	if err != nil {
@@ -105,6 +109,10 @@ func (db *DataBase) AddOAuthUser(u *config.User) (int64, error) {
 		u.Role,
 		u.OAuthSub,
 		u.Salt,
+		u.Age,
+		u.Gender,
+		u.FirstName,
+		u.LastName,
 	)
 
 	if err != nil {

@@ -20,6 +20,10 @@ func SignupHandler(writer http.ResponseWriter, request *http.Request, db *databa
 		Email          string `json:"email"`
 		Password       string `json:"password"`
 		PasswordRepeat string `json:"passwordRepeat"`
+		FirstName      string `json:"firstName"`
+		LastName       string `json:"lastName"`
+		Age            int    `json:"age"`
+		Gender         int    `json:"gender"`
 	}
 
 	signReq := &SignupRequest{}
@@ -30,7 +34,7 @@ func SignupHandler(writer http.ResponseWriter, request *http.Request, db *databa
 	}
 
 	// Call signup
-	_, err = signup(db, signReq.Username, signReq.Email, signReq.Password, signReq.PasswordRepeat)
+	_, err = signup(db, signReq.Username, signReq.Email, signReq.Password, signReq.PasswordRepeat, signReq.FirstName, signReq.LastName, signReq.Age, signReq.Gender)
 	if err != nil {
 		jsonProblemResponder(writer, http.StatusInternalServerError, err.Error(), "Signup: Signup failed. "+err.Error())
 		return
@@ -43,7 +47,7 @@ func SignupHandler(writer http.ResponseWriter, request *http.Request, db *databa
 }
 
 // executes the signup procedure
-func signup(db *database.DataBase, username, email, password, passwordRepeat string) (*config.User, error) {
+func signup(db *database.DataBase, username, email, password, passwordRepeat, firstName, lastName string, age, gender int) (*config.User, error) {
 	// Sanitize and validate inputs
 	username = database.Sanitize(username)
 	email = database.Sanitize(email)
@@ -99,6 +103,10 @@ func signup(db *database.DataBase, username, email, password, passwordRepeat str
 		PasswordHash: hashedPass,
 		Salt:         userSalt,
 		ProfilePic:   &defaultPfp,
+		FirstName:    firstName,
+		LastName:     lastName,
+		Age:          age,
+		Gender:       gender,
 	}
 
 	_, err = db.AddUser(user)

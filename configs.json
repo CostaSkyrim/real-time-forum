@@ -33,6 +33,8 @@
             "max_pass": 40,
             "min_pass": 7,
             "max_bio": 1000,
+            "max_first_name": 30,
+            "max_last_name": 30,
             "max_title": 300,
             "min_title": 5,
             "max_comment_body": 3000,
@@ -65,7 +67,9 @@
         "github": {
             "client_id": "Ov23liqeL5YItNJRjvLC",
             "client_secret": "142513dcec30aea7674c154a26e128a6c79c5cf0",
-            "scopes": ["user:email"],
+            "scopes": [
+                "user:email"
+            ],
             "auth_url": "https://github.com/login/oauth/authorize",
             "token_url": "https://github.com/login/oauth/access_token",
             "base_redirect_uri": "localhost:8080/auth/github/callback"
@@ -279,11 +283,11 @@
                 "rate_limit_count": 100,
                 "rate_limit_second_interval": 20.0
             },
-                "/addcategory": {
+            "/addcategory": {
                 "rate_limit_count": 100,
                 "rate_limit_second_interval": 20.0
             },
-                "/removecategory": {
+            "/removecategory": {
                 "rate_limit_count": 100,
                 "rate_limit_second_interval": 20.0
             }
