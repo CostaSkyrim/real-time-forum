@@ -108,9 +108,16 @@ func login(db *database.DataBase, username, password string) (*config.User, erro
 	// Sanitise inputs
 	username = database.Sanitize(username)
 
+	// Try to get user by username first
 	user, err := db.GetAuthUserByUserName(username)
 	if err != nil {
-		return nil, fmt.Errorf("login: problem finding auth user: %w", err)
+		// If not found by username, try by email
+		var errEmail error
+		user, errEmail = db.GetAuthUserByEmail(username)
+		if errEmail != nil {
+			// Return original error since username lookup failed
+			return nil, fmt.Errorf("login: problem finding auth user: %w", err)
+		}
 	}
 
 	hashedPass := utils.HashPass(password, user.Salt, Configuration.XorKey)

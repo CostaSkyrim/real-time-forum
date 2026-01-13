@@ -109,6 +109,11 @@ const (
     FROM User
     WHERE LOWER(UserName) = LOWER(?) AND Removed = 0 AND Deleted = 0`
 
+	GET_USER_INFO_BY_EMAIL = `
+    SELECT Id, UserName, Email, PasswordHash, Salt
+    FROM User
+    WHERE LOWER(Email) = LOWER(?) AND Removed = 0 AND Deleted = 0`
+
 	GET_USER_BY_NAME = `
     SELECT Id, UserName, ProfilePic, Bio, TotalKarma, Created, Role, Banned, BanExpDate, BanReason, BannedBy
     FROM User

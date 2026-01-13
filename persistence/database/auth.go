@@ -64,6 +64,27 @@ func (db *DataBase) GetAuthUserByUserName(username string) (*config.User, error)
 	return u, nil
 }
 
+func (db *DataBase) GetAuthUserByEmail(email string) (*config.User, error) {
+
+	u := config.NewUser()
+
+	ctx, cancel, exor := db.newCtxTx(nil)
+	defer cancel()
+	err := exor.QueryRowContext(ctx, GET_USER_INFO_BY_EMAIL, email).
+		Scan(
+			&u.ID,
+			&u.UserName,
+			&u.Email,
+			&u.PasswordHash,
+			&u.Salt,
+		)
+
+	if err == sql.ErrNoRows {
+		return nil, custom_errs.ErrNameNotFound
+	}
+	return u, nil
+}
+
 func (db *DataBase) UpdatePassword(userId, newPass string) (err error) {
 
 	if newPass == "" {
