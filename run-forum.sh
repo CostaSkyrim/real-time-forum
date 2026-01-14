@@ -9,6 +9,19 @@ IMAGE_NAME="forum-app"
 CONTAINER_NAME="forum-container"
 PORT="${2:-8080}"
 
+# Check if we're inside toolbox
+if [ -f /run/.containerenv ] || [ -f /run/.toolboxenv ]; then
+    echo -e "${RED}Error: Cannot run Docker inside toolbox.${NC}"
+    echo ""
+    echo "Please run this command from your HOST system:"
+    echo "  (outside the toolbox container)"
+    echo ""
+    echo "Or switch to development mode:"
+    echo "  toolbox enter forum-dev"
+    echo "  make dev"
+    exit 1
+fi
+
 # Detect container runtime
 if command -v docker &> /dev/null && docker ps &> /dev/null; then
     RUNTIME="docker"
@@ -29,13 +42,17 @@ CERTS_DIR="$(pwd)/certs"
 # Ensure directories exist
 mkdir -p "$DATA_DIR" "$CERTS_DIR"
 
+# Build fresh image
+# Generate certs if needed
+if [ ! -f "$CERTS_DIR/cert.pem" ] || [ ! -f "$CERTS_DIR/key.pem" ]; then
+    echo "Generating SSL certificates..."
+    make gen-certs
+fi
+
 # Remove existing containers
 echo "Removing old container..."
 $RUNTIME stop "$CONTAINER_NAME" 2>/dev/null || true
 $RUNTIME rm "$CONTAINER_NAME" 2>/dev/null || true
-
-# Build fresh image
-# make gen-certs
 
 echo "Building Docker image '$IMAGE_NAME'..."
 $RUNTIME build -t "$IMAGE_NAME" .

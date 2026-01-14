@@ -1,17 +1,12 @@
 package entry
 
-//Called by main, begins the server start up sequence
+// Called by main, begins the server start up sequence
 
 import (
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
-	g "forum/global"
-	"forum/persistence/database"
-	"forum/persistence/populate"
-	"forum/server/core/config"
-	"forum/server/core/handlers"
 	"log"
 	"net/http"
 	"os"
@@ -19,13 +14,17 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	g "forum/global"
+	"forum/persistence/database"
+	"forum/persistence/populate"
+	"forum/server/core/config"
+	"forum/server/core/handlers"
 )
 
 // server starting sequence
 func Start() {
-
 	action, err := handleArguments()
-
 	if err != nil {
 		log.Fatal("Error with cli arguments:", err.Error())
 	}
@@ -88,19 +87,19 @@ func Start() {
 
 	go func() {
 		if useHTTPS {
-			log.Printf("Server running on https://%s\n", server.Addr)
+			log.Printf("Server running on https://localhost%s\n", server.Addr)
 			if err := server.ListenAndServeTLS(certFile, certKey); err != nil && err != http.ErrServerClosed {
 				log.Fatalf("ListenAndServeTLS failed: %v", err)
 			}
 		} else {
-			log.Printf("Server running on http://%s\n", server.Addr)
+			log.Printf("Server running on http://localhost%s\n", server.Addr)
 			if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 				log.Fatalf("ListenAndServe() failed: %v", err)
 			}
 		}
 	}()
 
-	//wait here for process termination signal to initiate graceful shutdown
+	// wait here for process termination signal to initiate graceful shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 

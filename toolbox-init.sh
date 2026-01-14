@@ -15,10 +15,26 @@ else
 fi
 
 echo "=== Installing dependencies ==="
-toolbox run -c forum-dev sudo dnf install -y golang sqlite openssl make git podman docker curl
+toolbox run -c forum-dev sudo dnf install -y \
+    golang \
+    sqlite \
+    sqlite-devel \
+    openssl \
+    make \
+    git \
+    curl \
+    wget\
+    jq \
+    nodejs \
+    npm
 
 echo ""
 echo "=== Ready! ==="
 echo "To work on your project:"
-echo "toolbox enter forum-dev"
+echo "1. Enter toolbox:"
+echo "   toolbox enter forum-dev"
+echo ""
+echo "2. Navigate to your project and run:"
+echo "   make keystart (https)"
+echo "   make cleanstart (http)"
 echo ""

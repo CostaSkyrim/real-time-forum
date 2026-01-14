@@ -49,7 +49,7 @@
         }
     },
     "server": {
-        "Addr": "localhost:8080"
+        "Addr": ":8080"
     },
     "oauth": {
         "google": {

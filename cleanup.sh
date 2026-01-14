@@ -1,30 +1,33 @@
 #!/bin/bash
 
-# Config
+# Minimal targeted cleanup
 CONTAINER_NAME="forum-container"
 IMAGE_NAME="forum-app"
-DATA_DIR="$(pwd)/data"
-CERTS_DIR="$(pwd)/certs"
 
-# Stop containers
-echo "Removing container '$CONTAINER_NAME'..."
-podman stop "$CONTAINER_NAME" 2>/dev/null || true
-podman rm "$CONTAINER_NAME" 2>dev/null || true
+echo "Cleaning up forum resources only..."
 
-# Remove all build artifacts
-echo "Cleaning up podman resources..."
-podman system prune -f
+# Stop and remove ONLY forum-container
+if command -v podman &> /dev/null && podman ps -a --format "{{.Names}}" | grep -q "^${CONTAINER_NAME}$"; then
+    echo "Removing podman container: $CONTAINER_NAME"
+    podman stop "$CONTAINER_NAME" 2>/dev/null || true
+    podman rm "$CONTAINER_NAME" 2>/dev/null || true
+fi
 
-# Remove the image
-echo "Removing image '$IMAGE_NAME'..."
-podman rmi "$IMAGE_NAME" 2>/dev/null || true
+if command -v docker &> /dev/null && docker ps -a --format "{{.Names}}" | grep -q "^${CONTAINER_NAME}$"; then
+    echo "Removing docker container: $CONTAINER_NAME"
+    docker stop "$CONTAINER_NAME" 2>/dev/null || true
+    docker rm "$CONTAINER_NAME" 2>/dev/null || true
+fi
 
-# NUCLEAR OPTION (wipes all untagged images)
-# echo "WARNING: Removing all untagged images"
-# podman rmi $(podman images -q --filter "dangling=true") 2>/dev/null || true
+# Remove ONLY forum-app image
+if command -v podman &> /dev/null && podman images --format "{{.Repository}}:{{.Tag}}" | grep -q "^${IMAGE_NAME}:latest$"; then
+    echo "Removing podman image: $IMAGE_NAME:latest"
+    podman rmi "$IMAGE_NAME:latest" 2>/dev/null || true
+fi
 
-# Deletes bind mounted data
-# rm -rf "${DATA_DIR}" 2>/dev/null || true
-# rm -rf "${CERTS_DIR}" 2>/dev/null || true
+if command -v docker &> /dev/null && docker images --format "{{.Repository}}:{{.Tag}}" | grep -q "^${IMAGE_NAME}:latest$"; then
+    echo "Removing docker image: $IMAGE_NAME:latest"
+    docker rmi "$IMAGE_NAME:latest" 2>/dev/null || true
+fi
 
 echo "Cleanup complete"

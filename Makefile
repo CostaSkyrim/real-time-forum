@@ -1,4 +1,4 @@
-.PHONY: run gitDB db-init db-reset db-clean quickstart cleanstart db-populate check-deps install-deps setup
+.PHONY: run gitDB db-init db-reset db-clean quickstart cleanstart db-populate check-deps install-deps setup docker-demo docker-build
 DB_FOLDER=data
 DB_FILE=data/forum.db
 FORUM_SCHEMA=sql/schema.sql
@@ -6,10 +6,30 @@ CERTS_DIR=certs
 CERT_FILE=$(CERTS_DIR)/cert.pem
 KEY_FILE=$(CERTS_DIR)/key.pem
 
-# define load_env
-# 	$(eval include .env)
-# 	$(eval export $(shell sed 's/=.*//' .env))
-# endef
+docker-demo: docker-build
+	@echo "========================================"
+	@echo "  Forum Demo Mode (Docker)"
+	@echo "========================================"
+	@echo "Starting forum in Docker container..."
+	@echo ""
+	@echo "Run this command from HOST (outside toolbox):"
+	@echo "  ./run-forum.sh demo"
+	@echo ""
+	@echo "Or manually:"
+	@echo "  podman run -p 8080:8080 \\"
+	@echo "    -v ./data:/forum/data \\"
+	@echo "    -v ./configs.json:/forum/configs.json \\"
+	@echo "    -v ./certs:/forum/certs \\"
+	@echo "    -e POPULATE_DB=true \\"
+	@echo "    --name forum-container \\"
+	@echo "    forum-app"
+
+docker-build:
+	@echo "Building Docker image 'forum-app'..."
+	podman build -t forum-app .
+	@echo ""
+	@echo "Image built. Run with:"
+	@echo "  ./run-forum.sh demo"
 
 quickstart:
 	@$(MAKE) db-init && go run app/main.go
@@ -54,10 +74,6 @@ db-init:
 
 # WARNING: Deletes all data!
 cleanstart:
-	@$(MAKE) keystart
-
-# WARNING: Deletes all data!
-realcleanstart:
 	@$(MAKE) db-reset
 	@$(MAKE) db-populate
 	# @$(call load_env)
@@ -66,7 +82,7 @@ realcleanstart:
 # WARNING: Deletes all data!
 keystart:
 	@$(MAKE) gen-certs
-	@$(MAKE) realcleanstart
+	@$(MAKE) cleanstart
 
 db-reset:
 	@$(MAKE) db-clean

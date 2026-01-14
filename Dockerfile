@@ -7,8 +7,7 @@ RUN apk add --no-cache sqlite openssl musl-dev gcc make
 WORKDIR /app
 COPY . .
 
-# Generate certs and run/populate database
-
+# Build the application
 RUN go build -o /app/forum-app app/main.go
 
 # Runtime stage
