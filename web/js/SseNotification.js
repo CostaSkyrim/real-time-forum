@@ -1,179 +1,140 @@
-let imMaster = true
+class NotificationWebSocket {
+    constructor() {
+        this.socket = null;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.reconnectDelay = 1000;
+        this.isConnected = false;
+    }
 
-const bc = new BroadcastChannel("notifications");
+    connect() {
+        const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        const wsUrl = `${protocol}//${window.location.host}/api/notifications/ws`;
+
+        this.socket = new WebSocket(wsUrl);
+
+        this.socket.onopen = () => {
+            console.log('WebSocket connected');
+            this.isConnected = true;
+            this.reconnectAttempts = 0;
+        };
+
+        this.socket.onmessage = (event) => {
+            const message = JSON.parse(event.data);
+            this.handleMessage(message);
+        };
+
+        this.socket.onclose = () => {
+            console.log('WebSocket disconnected');
+            this.isConnected = false;
+            this.attemptReconnect();
+        };
+
+        this.socket.onerror = (error) => {
+            console.error('Websocket error:', error);
+        };
+    }
+
+    handleMessage(message) {
+        switch(message.type) {
+            case 'notification_count':
+                this.updateNotificationCount(message.payload.count);
+                break;
+            case 'new_notification':
+                this.refreshNotifications();
+                this.fetchNotificationCount();
+                break;
+            case 'pong':
+                //keep-alive response
+                break;
+        }
+    }
+
+    updateNotificationCount(count) {
+        const notificationBadge = document.getElementById('notification-badge');
+        if (notificationBadge) {
+            notificationBadge.textContent = count > 0 ? count : '';
+            notificationBadge.style.display = count > 0 ? 'flex' : 'none';
+        }
+    }
+
+    refreshNotifications() {
+        fetchMoreNotifs()
+            .then(notifications => {
+                const activeUserRole = document.getElementById('active-user-role').dataset.value;
+                const activeUserName = document.getElementById('active-user-name').dataset.value;
+
+                if (notifications && notifications.length > 0) {
+                    appendNotifs(notifications, activeUserRole, activeUserName);
+                }
+            });
+    }
+
+    fetchNotificationCount() {
+        fetch('api/notifications/count')
+            .then(response => response.json())
+            .then(data => {
+                this.updateNotificationCount(data.count);
+            });
+    }
+
+    attemptReconnect() {
+        if (this.reconnectAttempts < this.maxReconnectAttempts) {
+            this.reconnectAttempts++;
+            console.log(`Attempting reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+
+            setTimeout(() => {
+                this.connect();
+            }, this.reconnectDelay * this.reconnectAttempts);
+        }
+    }
+
+    disconnect() {
+        if (this.socket) {
+            this.socket.close();
+            this.isConnected = false;
+        }
+    }
+
+    send(message) {
+        if (this.isConnected && this.socket) {
+            this.socket.send(JSON.stringify(message));
+        }
+    }
+}
+
+let notificationSocket;
+
+function initializeNotificationWebSocket() {
+    notificationSocket = new NotificationWebSocket();
+    notificationSocket.connect();
+
+    setInterval(() => {
+        if (notificationSocket.isConnected) {
+            notificationSocket.send({ type: 'ping' });
+        }
+    }, 30000);
+}
 
 function initializePageScript() {
     document.addEventListener("DOMContentLoaded", function() {
+        initializeNotificationWebSocket();
 
+        let notificationsJson = document.getElementById("notifications-data").dataset.json;
+        try {
+            let notifications = JSON.parse(notificationsJson);
+            const activeUserRole = document.getElementById("active-user-role").dataset.value;
+            const activeUserName = document.getElementById("active-user-name").dataset.value;
 
-        connectSSE()
-
-        // Handler incoming messages
-        bc.addEventListener("message", event => {
-            imMaster = false
-
-            if (event.data.startsWith("master:")) {
-                masterLastTimestamp = event.data.slice(7)
-
-            } else {
-                const notificationCount = parseInt(event.data, 10); // Convert event.data to an integer
-
-
-
-                const badge = document.getElementById('notification-badge');
-                const button = document.getElementById('notifications-button');
-
-                if (notificationCount == 0) {
-                    badge.classList.remove('active');
-                    badge.textContent = ""; // Remove the number when seen
-                    button.classList.remove('notification-active');
-
-                } else {
-
-                    // Show the notification badge with the count
-
-                    if (badge) {
-                        badge.classList.add('active');
-                        badge.textContent = notificationCount; // Update the badge number
-                    } else {
-                        console.log("Badge element not found");
-                    }
-
-                    // Add active notification style to the button and trigger background change
-                    if (button) {
-                        button.classList.add('notification-active'); // Add the active class
-                    } else {
-                        console.log('Button not found!');
-                    }
-
-                    // Optional: Add a click event to mark notification as seen
-                    button.addEventListener('click', () => {
-                        bc.postMessage("0")
-                        badge.classList.remove('active');
-                        badge.textContent = ""; // Remove the number when seen
-                        button.classList.remove('notification-active');
-                    });
-
-                }
-            }
-        });
-
+            refreshNotifications(notifications);
+        } catch (error) {
+            console.error("Error parsing JSON:", error);
+        }
     });
-
-    // master's timestamp
-    let masterLastTimestamp = 0;
-
-    // global variables that contro check master loop, which checks of the master exists or not using the masters heartbeat 
-    // (the master sends a timestamp on an interval, if that timestamp becomes out of date then the master presumably is dead)
-    let checkMasterLoop;
-    let checkMasterisLoopRunning = false;
-
-    // 1. The infinite loop with random 4.5-5 second delays
-    function CheckMasterLoop() {
-        const minDelay = 4500; // 4.5 seconds
-        const maxDelay = 5000; // 5 seconds
-
-        const executeCheckMasterLoop = () => {
-
-            // Your actual task logic goes here
-            if (imMaster) {
-                //send timestamp
-
-                bc.postMessage("master:" + Math.floor(Date.now() / 1000).toString());
-            } else {
-                // If master timestamp is out of date, then connect the sse and become master
-
-                if ((+masterLastTimestamp + 10) < +(Math.floor(Date.now() / 1000).toString())) {
-
-                    connectSSE()
-                } else {
-
-                }
-            }
-
-
-            // Schedule next iteration with random delay
-            const delay = Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
-            checkMasterLoop = setTimeout(executeCheckMasterLoop, delay);
-        };
-
-        executeCheckMasterLoop();
-        checkMasterisLoopRunning = true;
-    }
-
-    // 2. Function to start the loop
-    function startLoop() {
-        if (!checkMasterisLoopRunning) {
-
-            CheckMasterLoop();
-        } else {
-
-        }
-    }
-
-    // 3. Function to stop the loop
-    function stopLoop() {
-        if (checkMasterisLoopRunning) {
-            clearTimeout(checkMasterLoop);
-            checkMasterisLoopRunning = false;
-
-        } else {
-
-        }
-    }
-
-
-
-    function connectSSE() {
-        imMaster = true
-        const eventSource = new EventSource(`/ssenotifications`);
-
-        eventSource.onmessage = (event) => {
-
-            const notificationCount = parseInt(event.data, 10); // Convert event.data to an integer
-
-
-
-
-            bc.postMessage(event.data);
-
-
-            // Show the notification badge with the count
-            const badge = document.getElementById('notification-badge');
-            if (badge) {
-                badge.classList.add('active');
-                badge.textContent = notificationCount; // Update the badge number
-            } else {
-
-            }
-
-            // Add active notification style to the button and trigger background change
-            const button = document.getElementById('notifications-button');
-            if (button) {
-                button.classList.add('notification-active'); // Add the active class
-            } else {
-
-            }
-
-
-            // Optional: Add a click event to mark notification as seen
-            button.addEventListener('click', () => {
-                bc.postMessage("0")
-                badge.classList.remove('active');
-                badge.textContent = ""; // Remove the number when seen
-                button.classList.remove('notification-active');
-            });
-
-        };
-
-        eventSource.onerror = () => {
-            eventSource.close();
-        };
-    }
-
-
-    startLoop()
 }
 
-document.addEventListener("DOMContentLoaded", initializePageScript);
-document.addEventListener("spa-content-loaded", initializePageScript);
+window.addEventListener('beforeunload', () => {
+    if (notificationSocket) {
+        notificationSocket.disconnect();
+    }
+});
