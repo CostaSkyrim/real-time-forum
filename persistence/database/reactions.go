@@ -2,11 +2,10 @@ package database
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
+
 	"forum/common/custom_errs"
-	"forum/server/core/sse"
-	"log"
+	"forum/server/core/events"
 )
 
 // contentTypeCol = (PostId, CommentId)
@@ -17,8 +16,7 @@ func (db *DataBase) React(
 	table string,
 	newReactionString string,
 ) (error, bool) {
-
-	var errorMsg = "react: %w"
+	errorMsg := "react: %w"
 	if err := db.checkIfContentRemoved(table, contentId); err != nil {
 		return fmt.Errorf(errorMsg, err), false
 	}
@@ -75,7 +73,6 @@ func (db *DataBase) React(
 
 		err = db.AddUserActivity(tx,
 			activeUserId, nil, nil, &reactionId)
-
 		if err != nil {
 			return fmt.Errorf(errorMsg, err), firstReaction
 		}
@@ -124,15 +121,9 @@ func (db *DataBase) React(
 		return fmt.Errorf(errorMsg, err), false
 	}
 
-	var notifErr error
 	if firstReaction {
-		notifErr = sse.SendSSENotification(notifReceiverId)
-		if notifErr != nil && errors.Is(err, custom_errs.ErrUserNotConnected) {
-			if errors.Is(notifErr, custom_errs.ErrUserNotConnected) {
-				log.Println("react: SendSSENotification failed:", notifErr.Error())
-			} else {
-				notifErr = errors.Join(custom_errs.ErrNotificationFailed, err)
-			}
+		if notifReceiverId > 0 {
+			events.PublishNotificationCreated(notifReceiverId)
 		}
 	}
 
@@ -156,9 +147,8 @@ func (db *DataBase) React(
 		}()
 	}
 
-	// returning possible ErrNotificationFailed from notification.
-	// This should be ignored by the handler
-	return notifErr, firstReaction
+	// NOTE: I no longer return the notiferror since event bus handles it
+	return nil, firstReaction
 }
 
 func (db *DataBase) deleteReaction(
@@ -168,7 +158,6 @@ func (db *DataBase) deleteReaction(
 	prevReaction int,
 	contentTypeCol string,
 ) (reactionId int64, err error) {
-
 	ctx, cancel, exor := db.newCtxTx(tx)
 	defer cancel()
 
@@ -191,7 +180,6 @@ func (db *DataBase) undoReaction(
 	table string,
 	prevReaction int,
 ) error {
-
 	errorMsg := "undo reaction: %w"
 	var colToEdit string // like or dislike
 	switch prevReaction {
@@ -223,7 +211,6 @@ func (db *DataBase) makeNewReaction(
 	bonusText *string,
 	reaction int,
 ) (reactionId int64, err error) {
-
 	errorMsg := "new reaction: %w"
 	var query string
 
@@ -314,7 +301,6 @@ func (db *DataBase) updateUserKarma(
 	contentTypeCol string,
 	karmaValue int,
 ) error {
-
 	errorMsg := "update user karma: %w"
 	query := fmt.Sprintf(UPDATE_USER_KARMA_GEN, contentTypeCol)
 
@@ -337,7 +323,6 @@ func (db *DataBase) getReaction(
 	contentId int64,
 	contentTypeCol string,
 ) (int, bool, error) {
-
 	var firstReaction bool
 
 	// TODO check for valid content types

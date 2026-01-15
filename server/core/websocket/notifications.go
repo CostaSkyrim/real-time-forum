@@ -26,7 +26,7 @@ func (h *Hub) SendNotification(userID int64) error {
 	case client.Send <- message:
 		return nil
 	default:
-		h.unregister <- client
+		h.UnregisterClient(client)
 		return fmt.Errorf("client buffer full")
 	}
 }

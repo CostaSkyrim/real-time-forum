@@ -54,6 +54,18 @@ func NewHub(db *database.DataBase) *Hub {
 	}
 }
 
+func (h *Hub) RegisterClient(client *Client) {
+	h.register <- client
+}
+
+func (h *Hub) UnregisterClient(client *Client) {
+	h.unregister <- client
+}
+
+func (h *Hub) BroadcastMessage(message Message) {
+	h.broadcast <- message
+}
+
 func (h *Hub) Run() {
 	for {
 		select {
@@ -89,7 +101,7 @@ func (h *Hub) Run() {
 
 func (c *Client) ReadPump() {
 	defer func() {
-		c.Hub.unregister <- c
+		c.Hub.UnregisterClient(c)
 		c.Conn.Close()
 	}()
 

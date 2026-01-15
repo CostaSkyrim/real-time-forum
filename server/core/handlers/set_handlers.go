@@ -1,14 +1,16 @@
 package handlers
 
-//sets all the handlers to their respective urls
+// sets all the handlers to their respective urls
 
 import (
 	"fmt"
-	"forum/persistence/database"
-	"forum/server/core/config"
-	"forum/utils"
 	"net/http"
 	"path"
+
+	"forum/persistence/database"
+	"forum/server/core/config"
+	"forum/server/core/events"
+	"forum/utils"
 )
 
 const (
@@ -37,8 +39,8 @@ var Configuration *Config
 
 type endpoint struct {
 	path                     string
-	rateLimitMaxRequests     int     //how many requests can you do...
-	ratelimitSecondsInterval float64 //in this time interval, in seconds
+	rateLimitMaxRequests     int     // how many requests can you do...
+	ratelimitSecondsInterval float64 // in this time interval, in seconds
 	requiredRole             int     // what role user that reaches endpoint needs to have to interact with it
 	nextHandler              func(http.ResponseWriter, *http.Request, *database.DataBase, *config.User)
 	allowBanned              bool
@@ -49,8 +51,16 @@ func makeEndpoint(path string, rateLimitMaxRequests int, ratelimitSecondsInterva
 }
 
 func SetHandlers(db *database.DataBase) *http.ServeMux {
-
 	go syncMapCleaner()
+
+	hub := GetWebSocketHub(db)
+	events.GetEventBus().Subscribe(events.EventNotificationCreated, func(event events.Event) {
+		if notificationEvent, ok := event.Data.(events.NotificationCreatedEvent); ok {
+			if err := hub.SendNotification(notificationEvent.UserID); err != nil {
+				fmt.Printf("Failed to send WebSocket notification: %v\n", err)
+			}
+		}
+	})
 
 	mux := http.NewServeMux()
 
@@ -140,7 +150,7 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 		makeEndpoint("/notificationlist", 20, 20, USER, GetNotificationListHandler, ALLOWBANNED),
 
 		// Notifications
-		makeEndpoint("/ssenotifications", 10, 20, USER, NotificationSSEHandler, ALLOWBANNED),
+		makeEndpoint("/ws/notifications", 10, 20, USER, NotificationWebSocketHandler, ALLOWBANNED),
 		makeEndpoint("/notificationseen", 10, 20, USER, NotificationsSeenHandler, ALLOWBANNED),
 
 		// Mod actions
@@ -155,11 +165,11 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 	}
 
 	for _, endpoint := range endpoints {
-		//set default values given from go's source code
+		// set default values given from go's source code
 		limitCount := endpoint.rateLimitMaxRequests
 		limitInterval := endpoint.ratelimitSecondsInterval
 
-		//check configuration maps for overriding rate limit values
+		// check configuration maps for overriding rate limit values
 		if limits, ok := Configuration.RateLimits[endpoint.path]; ok {
 			lCount, ok1 := limits["rate_limit_count"].(float64)
 			lSeconds, ok2 := limits["rate_limit_second_interval"].(float64)

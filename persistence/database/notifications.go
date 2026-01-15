@@ -4,22 +4,24 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"forum/common/custom_errs"
 	"log"
 	"time"
+
+	"forum/common/custom_errs"
+	"forum/server/core/events"
 )
 
 // Type corresponds to the table and TypeId to the row Id
 // Seen 0, 1 is a bool value.
 type Notification struct {
-	Id             int64  //notificaiton id
-	UserId         int64  `json:"-"` //user id that received notification
-	SenderUserName string //who did the action that the notification is about
+	Id             int64  // notificaiton id
+	UserId         int64  `json:"-"` // user id that received notification
+	SenderUserName string // who did the action that the notification is about
 	ActionType     string // like, dislike, comment, mod action, mod request,ban,unban
-	TargetType     string //post, comment, user
-	TargetId       int64  //the id of the THING
-	TargetParentId *int64 //the id of the parent of the thing, atm it will ever only be the postid if the target is a comment
-	Seen           bool   //if this is a new notification or it has been already seen
+	TargetType     string // post, comment, user
+	TargetId       int64  // the id of the THING
+	TargetParentId *int64 // the id of the parent of the thing, atm it will ever only be the postid if the target is a comment
+	Seen           bool   // if this is a new notification or it has been already seen
 	Created        time.Time
 	BonusText      string
 }
@@ -68,7 +70,8 @@ var notifTypes = map[string]struct{}{
 }
 
 func (db *DataBase) GetNotifications(tx *sql.Tx, receiverId int64, limit, offset int) (
-	hasUnseen bool, notifications []*Notification, countAll, countUnseen int, err error) {
+	hasUnseen bool, notifications []*Notification, countAll, countUnseen int, err error,
+) {
 	errMsg := "get notifs: %w"
 	if limit > db.Limits.RowsLimit {
 		return false, nil, 0, 0, fmt.Errorf(errMsg, custom_errs.ErrExceededRowsLimit)
@@ -293,6 +296,11 @@ func (db *DataBase) AddNotifReaction(tx *sql.Tx, UserReactionId int64) (receiver
 		}
 		return 0, err
 	}
+
+	if receiverId > 0 {
+		events.PublishNotificationCreated(receiverId)
+	}
+
 	return receiverId, nil
 }
 
@@ -349,7 +357,6 @@ func (db *DataBase) AllNotificationsSeen(tx *sql.Tx, userId int64) error {
 }
 
 func (db *DataBase) CountNotifications(parentCtx *context.Context, tx *sql.Tx, userId int) (bool, int, error) {
-
 	ctx, cancel, exor := db.newCtxTx(tx)
 	defer cancel()
 
@@ -368,4 +375,27 @@ func (db *DataBase) CountNotifications(parentCtx *context.Context, tx *sql.Tx, u
 	}
 
 	return hasUnseen, totalNotifs, nil
+}
+
+func (db *DataBase) MarkNotificationsAsSeen(tx *sql.Tx, userId int64, notificationIds []int64) error {
+	if len(notificationIds) == 0 {
+		return nil
+	}
+
+	ctx, cancel, exor := db.newCtxTx(tx)
+	defer cancel()
+
+	query := "UPDATE notifications SET seen = 1 WHERE user_id = ? AND id IN ("
+	args := []interface{}{userId}
+	for i, id := range notificationIds {
+		if i > 0 {
+			query += ", "
+		}
+		query += "?"
+		args = append(args, id)
+	}
+	query += ")"
+
+	_, err := exor.ExecContext(ctx, query, args...)
+	return err
 }
