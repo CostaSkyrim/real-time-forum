@@ -12,8 +12,17 @@ import (
 )
 
 type Message struct {
-	Type    string      `json:"type"`
-	Payload interface{} `json:"payload"`
+	Type       string    `json:"type"`
+	Payload    any       `json:"payload"`
+	SenderID   int64     `json:"sender_id"`
+	ReceiverID int64     `json:"receiver_id,omitempty"`
+	Timestamp  time.Time `json:"timestamp"`
+	MessageID  string    `json:"message_id,omitempty"`
+}
+
+type PrivateMessagePayload struct {
+	Content    string `json:"content"`
+	ReceiverID int64  `json:"receiver_id"`
 }
 
 type NotificationMessage struct {
@@ -28,12 +37,13 @@ type Client struct {
 }
 
 type Hub struct {
-	clients    map[int64]*Client
-	register   chan *Client
-	unregister chan *Client
-	broadcast  chan Message
-	mutex      sync.RWMutex
-	db         *database.DataBase
+	clients        map[int64]*Client
+	register       chan *Client
+	unregister     chan *Client
+	broadcast      chan Message
+	privateMessage chan Message
+	mutex          sync.RWMutex
+	db             *database.DataBase
 }
 
 var Upgrader = websocket.Upgrader{
@@ -46,11 +56,12 @@ var Upgrader = websocket.Upgrader{
 
 func NewHub(db *database.DataBase) *Hub {
 	return &Hub{
-		clients:    make(map[int64]*Client),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		broadcast:  make(chan Message),
-		db:         db,
+		clients:        make(map[int64]*Client),
+		register:       make(chan *Client),
+		unregister:     make(chan *Client),
+		broadcast:      make(chan Message),
+		privateMessage: make(chan Message),
+		db:             db,
 	}
 }
 
