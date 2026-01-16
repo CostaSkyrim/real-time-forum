@@ -86,15 +86,27 @@ func (h *Hub) Run() {
 
 		case message := <-h.broadcast:
 			h.mutex.RLock()
+			clientsToRemove := make([]int64, 0)
 			for userID, client := range h.clients {
 				select {
 				case client.Send <- message:
 				default:
-					close(client.Send)
-					delete(h.clients, userID)
+					clientsToRemove = append(clientsToRemove, userID)
 				}
 			}
-			h.mutex.Unlock()
+			h.mutex.RUnlock()
+
+			if len(clientsToRemove) > 0 {
+				h.mutex.Lock()
+				for _, userID := range clientsToRemove {
+					if client, ok := h.clients[userID]; ok {
+						close(client.Send)
+						delete(h.clients, userID)
+						log.Printf("Removed unresponsive client: %d", userID)
+					}
+				}
+				h.mutex.Unlock()
+			}
 		}
 	}
 }

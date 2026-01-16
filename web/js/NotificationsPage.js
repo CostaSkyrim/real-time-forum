@@ -1,22 +1,39 @@
 function initializePageScript() {
     document.addEventListener("DOMContentLoaded", function() {
+        initializeNotificationWebsocket();
 
-        let notificationsJson = document.getElementById("notifications-data").dataset.json;
-
-        try {
-            let notifications = JSON.parse(notificationsJson);
-
-            const activeUserRole = document.getElementById("active-user-role").dataset.value
-            const activeUsername = document.getElementById("active-user-name").dataset.value
-
-            notifications = JSON.parse(notificationsJson)
-
-            refreshNotifications(notifications)
-
-        } catch (error) {
-            console.error("Error parsing JSON:", error);
+        if (document.getElementById('notification-data')) {
+            let notificationsJson = document.getElementById("notifications-data").dataset.json;
+            try {
+                let notifications = JSON.parse(notificationsJson);
+                refreshNotifications(notifications);
+            } catch (error) {
+                console.error("Error parsing JSON:", error);
+            }
         }
 
+        const badge = document.getElementById('notification-badge');
+        const button = document.getElementById('notifications-button');
+
+        if (badge && button) {
+            button.addEventListener('click', function() {
+                if (badge.textContent && badge.textContent !== '') {
+                    fetch('/notificationseen', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    })
+                    .then(response => {
+                        if (response.ok) {
+                            badge.textContent = '';
+                            badge.style.display = 'none';
+                            button.classList.remove('notification-active');
+                        }
+                    });
+                }
+            });
+        }
     });
 
 
