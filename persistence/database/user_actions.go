@@ -4,16 +4,17 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+
 	"forum/common/custom_errs"
 	"forum/server/core/config"
-	"forum/server/core/sse"
-	"log"
+	"forum/server/core/events"
 )
 
 // Updates Deleted column in table status 1 for removed and 0 for active. Table UserId must be a match with activeUserId
 func (db *DataBase) ToggleDeleteStatus(tx *sql.Tx, activeUserId int64, table string, rowId int64, status int) error {
 	// var ok bool
-	var errorMsg = "toggle delete status error: %w"
+	errorMsg := "toggle delete status error: %w"
 	if _, ok := TABLES[table]; !ok {
 		return fmt.Errorf(errorMsg, custom_errs.ErrInvalidTable)
 	}
@@ -114,11 +115,10 @@ func (db *DataBase) UpdateUserProfile(tx *sql.Tx, u *config.User) error {
 }
 
 func (db *DataBase) ModeratorRequest(senderId int64, username string) error {
-
 	ctx, cancel, _ := db.newCtxTx(nil)
 	defer cancel()
 
-	//TODO? leave notification for admins only that this user wants to be a moderator
+	// TODO? leave notification for admins only that this user wants to be a moderator
 	tx, err := db.conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("can't add moderator request %w", err)
@@ -151,14 +151,7 @@ func (db *DataBase) ModeratorRequest(senderId int64, username string) error {
 	}
 
 	for _, adminId := range adminIds {
-		err := sse.SendSSENotification(adminId)
-		if err != nil {
-			if errors.Is(err, custom_errs.ErrUserNotConnected) {
-				log.Println("Moderator Request: SendSSENotification failed:", err.Error())
-			} else {
-				return err
-			}
-		}
+		events.PublishNotificationCreated(adminId)
 	}
 
 	return nil

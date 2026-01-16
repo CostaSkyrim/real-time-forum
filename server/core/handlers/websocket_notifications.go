@@ -23,7 +23,7 @@ func GetWebSocketHub(db *database.DataBase) *websocket.Hub {
 	return hub
 }
 
-func NotificationWebSocketHandler(writer http.ResponseWriter, request *http.Request, db *database.DataBase, activeUser config.User) {
+func NotificationWebSocketHandler(writer http.ResponseWriter, request *http.Request, db *database.DataBase, activeUser *config.User) {
 	fmt.Println("Notification websocket handler called!")
 
 	conn, err := websocket.Upgrader.Upgrade(writer, request, nil)
@@ -41,7 +41,7 @@ func NotificationWebSocketHandler(writer http.ResponseWriter, request *http.Requ
 		Send:   make(chan websocket.Message, 256),
 	}
 
-	hub.register <- client
+	hub.RegisterClient(client)
 
 	go func() {
 		hasUnseen, count, err := db.CountNotifications(nil, nil, int(activeUser.ID))

@@ -4,12 +4,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"forum/common/custom_errs"
-	"forum/server/core/config"
-	"forum/server/core/sse"
-
 	"log"
 	"strings"
+
+	"forum/common/custom_errs"
+	"forum/server/core/config"
+	"forum/server/core/events"
 )
 
 // ----------------------------------------
@@ -95,11 +95,7 @@ func (db *DataBase) AddPost(p *config.Post) (int64, error) {
 				return 0, fmt.Errorf("failed to add notification to admin: %w", err)
 			}
 
-			if err := sse.SendSSENotification(adminId); err != nil {
-				if !errors.Is(err, custom_errs.ErrUserNotConnected) {
-					fmt.Println("add post: SendSSENotification failed: ", err.Error())
-				}
-			}
+			events.PublishNotificationCreated(adminId)
 
 		}
 	}
@@ -147,7 +143,7 @@ func (db *DataBase) GetPostById(tx *sql.Tx, activeUserId, postId int64, isModPlu
 
 	ctx, cancel, exor := db.newCtxTx(tx)
 	defer cancel()
-	//test that post page can't get to report, and report can't get to post page
+	// test that post page can't get to report, and report can't get to post page
 	err := exor.QueryRowContext(ctx, GET_POST_BY_ID, isModPlus, isModPlus, isModPlus, isModPlus, isModPlus, isModPlus, activeUserId, postId).
 		Scan(
 			&p.ID, &p.UserID, &p.UserName, &p.Title,
@@ -157,7 +153,6 @@ func (db *DataBase) GetPostById(tx *sql.Tx, activeUserId, postId int64, isModPlu
 			&p.IsSuperReport, &p.SuperReportCommentId, &p.SuperReportPostId, &p.SuperReportUserId,
 			&reports, &p.RemovalReason, &p.ModeratorName, &p.CommentCount,
 		)
-
 	if err != nil {
 		return nil, fmt.Errorf(errorMsg, err)
 	}

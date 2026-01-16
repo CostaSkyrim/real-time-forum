@@ -2,12 +2,12 @@ package database
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
+	"strings"
+
 	"forum/common/custom_errs"
 	"forum/server/core/config"
-	"forum/server/core/sse"
-	"strings"
+	"forum/server/core/events"
 )
 
 func (db *DataBase) AddComment(c *config.Comment) (int64, error) {
@@ -37,7 +37,6 @@ func (db *DataBase) AddComment(c *config.Comment) (int64, error) {
 		c.PostID,
 		c.Body,
 	)
-
 	if err != nil {
 		return 0, fmt.Errorf(errorMsg, err)
 	}
@@ -67,12 +66,8 @@ func (db *DataBase) AddComment(c *config.Comment) (int64, error) {
 		return 0, fmt.Errorf(errorMsg, err)
 	}
 
-	err = sse.SendSSENotification(notifReceiverId)
-	if err != nil {
-		if errors.Is(err, custom_errs.ErrUserNotConnected) {
-		} else {
-			return commentId, errors.Join(custom_errs.ErrNotificationFailed, err)
-		}
+	if notifReceiverId > 0 {
+		events.PublishNotificationCreated(notifReceiverId)
 	}
 
 	return commentId, nil
@@ -80,7 +75,6 @@ func (db *DataBase) AddComment(c *config.Comment) (int64, error) {
 
 // Need to have comment Id and new body
 func (db *DataBase) EditComment(comId int64, body string, activeUserId int64) error {
-
 	errorMsg := "edit comment: %w"
 
 	ctx, cancel, exor := db.newCtxTx(nil)
@@ -178,7 +172,6 @@ func (db *DataBase) GetComments(tx *sql.Tx, postId int, limit int, offset int, a
 			&c.Body, &c.CreationDate, &c.UserName, &c.Removed, &c.Deleted, &c.Edited, &c.UserRole,
 			&c.Likes, &c.Dislikes, &c.TotalKarma, &c.UserReaction, &reports, &c.RemovalReason, &c.ModeratorName,
 		)
-
 		if err != nil {
 			errors = append(errors, fmt.Errorf(errorMsg, err))
 			continue
@@ -204,7 +197,6 @@ func (db *DataBase) CountComments(postId int64) (int, error) {
 		return 0, fmt.Errorf(errorMsg, err)
 	}
 	return totalComments, nil
-
 }
 
 func (db *DataBase) GetCommentById(tx *sql.Tx, activeUserRole int, commentId int64) (*config.Comment, error) {

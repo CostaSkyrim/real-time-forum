@@ -2,9 +2,10 @@ package handlers
 
 import (
 	"fmt"
+	"net/http"
+
 	"forum/persistence/database"
 	"forum/server/core/config"
-	"net/http"
 )
 
 // lets the server know which notifications the user has seen
@@ -22,12 +23,35 @@ func NotificationsSeenHandler(writer http.ResponseWriter, request *http.Request,
 		return
 	}
 
+	if len(notificationsSeenReq.NotificationIds) > 0 {
+		tx, err := db.ExportTx()
+		if err != nil {
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to start transaction")
+			return
+		}
+		defer tx.Rollback()
+
+		err = db.MarkNotificationsAsSeen(tx, activeUser.ID, notificationsSeenReq.NotificationIds)
+		if err != nil {
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to mark notifications as seen")
+			return
+		}
+
+		err = tx.Commit()
+		if err != nil {
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to commit transaction")
+			return
+		}
+	}
+
 	data := struct {
-	}{}
+		Success bool `json:"success"`
+	}{
+		Success: true,
+	}
 
 	err = jsonOkResponder(writer, data)
 	if err != nil {
 		fmt.Println("NotificationsSeenHandler: Failed to send final response!")
 	}
-
 }
