@@ -55,7 +55,7 @@ class SPARouter {
             // Fetch the page
             const response = await fetch(url, {
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest' // Optional: to identify AJAX requests
+                    'X-Requested-With': 'XMLHttpRequest'
                 }
             });
 
