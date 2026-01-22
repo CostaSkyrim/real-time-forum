@@ -1,35 +1,26 @@
 package handlers
 
-//handler for home page
+// handler for home page
 
 import (
 	"encoding/json"
 	"fmt"
-	"forum/persistence/database"
-	"forum/server/core/config"
 	"html/template"
 	"log"
 	"net/http"
 	"path"
+
+	"forum/persistence/database"
+	"forum/server/core/config"
 )
 
 func NotificationsPageHandler(writer http.ResponseWriter, request *http.Request, db *database.DataBase, activeUser *config.User) {
-
 	fmt.Println("NotificationsPage handler called!")
 
+	isSPA := request.Header.Get("X-Requested-With") == "XMLHttpRequest" ||
+		request.URL.Query().Get("partial") == "true"
+
 	activeUserIsLoggedIn := *activeUser != config.User{}
-
-	// Build the correct path to the template
-	templatePath := path.Join("web", "templates", "indexNotifications.html")
-	modulesTemplatePath := path.Join("web", "static", "modules.html")
-
-	// Parse the template
-	tmpl, err := template.ParseFiles(templatePath, modulesTemplatePath)
-	if err != nil {
-		log.Printf("Error parsing template: %v", err)
-		showErrorPage(writer, *activeUser, activeUserIsLoggedIn, http.StatusInternalServerError, "500 - Internal Server Error")
-		return
-	}
 
 	tx, _ := db.ExportTx()
 	defer tx.Rollback()
@@ -62,14 +53,10 @@ func NotificationsPageHandler(writer http.ResponseWriter, request *http.Request,
 		return
 	}
 
-	type NotificationPageDataT struct {
-		//all pages
+	data := struct {
 		GenericResponse
-
 		NotificationsJson string
-	}
-
-	data := NotificationPageDataT{
+	}{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
 			ActiveUsername:    activeUser.UserName,
@@ -81,10 +68,28 @@ func NotificationsPageHandler(writer http.ResponseWriter, request *http.Request,
 		NotificationsJson: string(notificationsJson),
 	}
 
-	// fmt.Println(data.NotificationAlert)
+	if isSPA {
+		templatePath := path.Join("web", "templates", "notificationfeed-partial.html")
+		tmpl, err := template.ParseFiles(templatePath)
+		if err != nil {
+			log.Printf("Error parsing partial template: %v", err)
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "500 - internal server error")
+			return
+		}
 
-	if err := tmpl.ExecuteTemplate(writer, "indexNotifications.html", data); err != nil {
-		log.Printf("Template execution error: %v", err)
-		showErrorPage(writer, *activeUser, activeUserIsLoggedIn, http.StatusInternalServerError, "500 - Internal Server Error")
+		writer.Header().Set("Content-Type", "text/html")
+		tmpl.Execute(writer, data)
+	} else {
+		templatePath := path.Join("web", "templates", "indexNotifications.html")
+		modulesTemplatePath := path.Join("web", "static", "modules.html")
+
+		tmpl, err := template.ParseFiles(templatePath, modulesTemplatePath)
+		if err != nil {
+			log.Printf("Error parsing template: %v", err)
+			showErrorPage(writer, *activeUser, activeUserIsLoggedIn, http.StatusInternalServerError, "500 - internal server error")
+			return
+		}
+
+		tmpl.ExecuteTemplate(writer, "indexNotifications.html", data)
 	}
 }

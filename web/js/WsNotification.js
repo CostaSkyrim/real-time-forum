@@ -71,7 +71,7 @@ class NotificationWebSocket {
                 this.updateNotificationCount(message.payload.count);
                 break;
             case 'new_notification':
-                this.handleNewNotification(message.payload.count);
+                this.handleNewNotification();
                 break;
             case 'pong':
                 //keep-alive response

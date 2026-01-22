@@ -62,7 +62,7 @@ function markNotificationAsSeen(notificationIds) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ notification_ids: notificactionIds })
+        body: JSON.stringify({ notification_ids: notificationIds })
     })
     .then(response => response.json())
     .then(data => {
