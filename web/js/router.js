@@ -52,8 +52,14 @@ class SPARouter {
             // Show loading indicator
             this.contentContainer.innerHTML = '<div class="loading">Loading...</div>';
 
+            let fetchUrl = url;
+            if (url === '/notificationfeed' || url.startsWith('/notificationfeed?')) {
+                const separator = url.includes('?') ? '&' : '?';
+                fetchUrl = `${url}${separator}partial=true`;
+            }
+
             // Fetch the page
-            const response = await fetch(url, {
+            const response = await fetch(fetchUrl, {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'
                 }
@@ -83,12 +89,20 @@ class SPARouter {
         const parser = new DOMParser();
         const doc = parser.parseFromString(fullHtml, 'text/html');
 
-        // Extract only the main content (adjust selector as needed)
-        let content = doc.querySelector('#content-container') ||
-            doc.querySelector('.layout') ||
-            doc.querySelector('main') ||
-            doc.body;
+        const hasFullPageStructure = doc.querySelector('html') !== null;
 
+        let content;
+
+        // Extract only the main content (adjust selector as needed)
+        if (hasFullPageStructure) {
+            content = doc.querySelector('#content-container') ||
+                        doc.querySelector('.layout') ||
+                        doc.querySelector('main') ||
+                        doc.body;
+        } else {
+            content = doc.body;
+        }
+        
         // Update the content
         this.contentContainer.innerHTML = content.innerHTML;
 

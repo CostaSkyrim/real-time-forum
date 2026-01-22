@@ -1,6 +1,3 @@
-import { initializeNotificationWebSocket } from "./WsNotification";
-import { createNotificationElement, fetchNotifs } from "./elementConstructor";
-
 function refreshNotifications(notifications) {
 
     const notificationsSection = document.getElementById("notification-container");
@@ -62,7 +59,7 @@ function markNotificationAsSeen(notificationIds) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ notification_ids: notificactionIds })
+        body: JSON.stringify({ notification_ids: notificationIds })
     })
     .then(response => response.json())
     .then(data => {
@@ -146,8 +143,26 @@ function setupNotificationBadge() {
 }
 
 function initializePage() {
-    initializeNotificationWebSocket();
+    if (typeof initializeNotificationWebSocket === 'function') {
+        initializeNotificationWebSocket();
+    } else {
+        console.warn('WsNotification not loaded yet, loading now...');
+        const script = document.createElement('script');
+        script.src = '/js/WsNotification.js';
+        script.onload = () => {
+            if (typeof initializeNotificationWebSocket === 'function') {
+                initializeNotificationWebSocket();
+                initializePageContent();
+            }
+        };
+        document.head.appendChild(script);
+        return;
+    }
+    
+    initializePageContent();
+}
 
+function initializePageContent() {
     const notificiationsDataElement = document.getElementById('notifications-data');
     if (notificiationsDataElement) {
         try {
@@ -162,7 +177,6 @@ function initializePage() {
     }
 
     setupNotificationBadge();
-
     window.addEventListener("scroll", handleScrollNotification);
 }
 
@@ -173,9 +187,3 @@ if (document.readyState === 'loading') {
 }
 
 document.addEventListener("spa-content-loaded", initializePage);
-
-export {
-    initializePage,
-    refreshNotifications,
-    appendNotifs
-}

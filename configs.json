@@ -267,7 +267,7 @@
                 "rate_limit_count": 20,
                 "rate_limit_second_interval": 20.0
             },
-            "/ssenotifications": {
+            "/ws/notifications": {
                 "rate_limit_count": 10,
                 "rate_limit_second_interval": 20.0
             },

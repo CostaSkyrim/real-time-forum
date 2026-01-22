@@ -1,0 +1,21 @@
+<!-- web/templates/notificationfeed-partial.html -->
+<div id="notifications-data" data-json='{{.NotificationsJson}}' style="display: none;"></div>
+<div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
+<div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
+
+<div class="layout">
+    <!-- Middle Section -->
+    <div id="notification-container">
+        <!-- Notifications will be loaded here by JavaScript -->
+    </div>
+
+    <!-- Right Block -->
+    <div id="right-block-container"></div>
+</div>
+
+<script>
+    // Initialize when this content loads in SPA
+    if (window.initializePage) {
+        window.initializePage();
+    }
+</script>

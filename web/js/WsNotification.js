@@ -1,5 +1,3 @@
-import { createNotificationElement, fetchNotifs } from "./elementConstructor";
-
 class NotificationWebSocket {
     constructor() {
         this.socket = null;
@@ -71,7 +69,7 @@ class NotificationWebSocket {
                 this.updateNotificationCount(message.payload.count);
                 break;
             case 'new_notification':
-                this.handleNewNotification(message.payload.count);
+                this.handleNewNotification();
                 break;
             case 'pong':
                 //keep-alive response
@@ -216,7 +214,7 @@ class NotificationWebSocket {
 
 let notificationSocket = null;
 
-export function initializeNotificationWebSocket() {
+function initializeNotificationWebSocket() {
     if (!notificationSocket) {
         notificationSocket = new NotificationWebSocket();
         notificationSocket.connect();
@@ -224,7 +222,7 @@ export function initializeNotificationWebSocket() {
     return notificationSocket;
 }
 
-export function getNotificationSocket() {
+function getNotificationSocket() {
     return notificationSocket;
 }
 
