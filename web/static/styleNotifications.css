@@ -20,3 +20,186 @@
     font-size: 12px; /* Adjust as needed */
     color: #777; /* Lighter color for subtlety */
 }
+
+/* Notification Badge */
+#notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background-color: #ff4757;
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    animation: pulse 1s infinite;
+}
+
+.notification-active {
+    color: #ff4757 !important;
+    font-weight: bold;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Notification Elements */
+.notification {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    position: relative;
+}
+
+.notification:hover {
+    background-color: #f8f9fa;
+}
+
+.notification p {
+    margin: 0 0 5px 0;
+}
+
+.notification .timestamp {
+    color: #6c757d;
+    font-size: 0.85em;
+}
+
+.notification .new-notification {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background-color: #007bff;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.75em;
+    font-weight: bold;
+}
+
+.notification .bonus-text {
+    font-style: italic;
+    color: #495057;
+    margin-top: 5px;
+    display: block;
+}
+
+.no-notifications {
+    text-align: center;
+    padding: 40px;
+    color: #6c757d;
+}
+
+.no-more-notifications {
+    text-align: center;
+    padding: 20px;
+    color: #6c757d;
+    font-style: italic;
+}
+
+/* Toast Notification */
+.new-notification-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px 20px;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slideIn 0.3s ease forwards;
+    max-width: 350px;
+    backdrop-filter: blur(10px);
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(100px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes slideOut {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(100px);
+    }
+}
+
+.new-notification-toast.slide-out {
+    animation: slideOut 0.3s ease forwards;
+}
+
+.toast-icon {
+    font-size: 1.2em;
+}
+
+.toast-text {
+    flex-grow: 1;
+    font-weight: 500;
+}
+
+.toast-link {
+    color: #ffdd59;
+    text-decoration: none;
+    font-weight: 500;
+    padding: 4px 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.toast-link:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.toast-close {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 1.5em;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background 0.2s;
+}
+
+.toast-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .new-notification-toast {
+        left: 20px;
+        right: 20px;
+        max-width: none;
+    }
+    
+    .notification {
+        padding: 12px;
+    }
+}

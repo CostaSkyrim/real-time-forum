@@ -7,6 +7,7 @@ class NotificationWebSocket {
         this.maxReconnectAttempts = 5;
         this.reconnectDelay = 1000;
         this.isConnected = false;
+        this.pingInterval = null;
     }
 
     connect() {
@@ -21,22 +22,45 @@ class NotificationWebSocket {
             console.log('WebSocket connected');
             this.isConnected = true;
             this.reconnectAttempts = 0;
+
+            this.startPingInterval();
         };
 
         this.socket.onmessage = (event) => {
-            const message = JSON.parse(event.data);
-            this.handleMessage(message);
+            try {
+                const message = JSON.parse(event.data);
+                this.handleMessage(message);
+            }catch (error) {
+                console.error('Failed to parse WS message:', error)
+            }
         };
 
         this.socket.onclose = () => {
             console.log('WebSocket disconnected');
             this.isConnected = false;
+            this.stopPingInterval();
             this.attemptReconnect();
         };
 
         this.socket.onerror = (error) => {
             console.error('Websocket error:', error);
         };
+    }
+
+    startPingInterval() {
+        this.stopPingInterval();
+        this.pingInterval = setInterval(() => {
+            if (this.isConnected && this.socket.readyState === WebSocket.OPEN) {
+                this.send({ type: 'ping' });
+            }
+        }, 30000);
+    }
+
+    stopPingInterval() {
+        if (this.pingInterval) {
+            clearInterval(this.pingInterval);
+            this.pingInterval = null;
+        }
     }
 
     handleMessage(message) {
@@ -47,17 +71,25 @@ class NotificationWebSocket {
                 this.updateNotificationCount(message.payload.count);
                 break;
             case 'new_notification':
-                this.updateNotificationBadgeGlobally();
-
-                if (window.location.pathname.includes('notificationsfeed')) {
-                    this.refreshNotificationsList();
-                } else {
-                    this.showToastNotification();
-                }
+                this.handleNewNotification(message.payload.count);
                 break;
             case 'pong':
                 //keep-alive response
                 break;
+            default:
+                console.log('Unknown message type:', message.type);
+        }
+    }
+
+    handleNewNotification() {
+        this.updateNotificationBadgeGlobally();
+
+        if (!window.location.pathname.includes('/notificationfeed')) {
+            this.showToastNotification();
+        }
+
+        if (window.location.pathname.includes('/notificationfeed')) {
+            this.refreshNotificationsList();
         }
     }
 
@@ -75,37 +107,41 @@ class NotificationWebSocket {
             if (button) {
                 button.classList.add('notification-active')
             }
+        } else {
+            // if badge doesn't exist yet, like on first page load
+            setTimeout(() => this.updateNotificationBadgeGlobally(), 100);
         }
     }
 
     showToastNotification() {
+        const existingToast = document.querySelector('.new-notification-toast');
+        if (existingToast) {
+            existingToast.remove();
+        }
+        
         const toast = document.createElement('div');
         toast.className = 'new-notification-toast';
         toast.innerHTML = `
-            <span>🔔 New notification!</span>
-            <a href="/notificationfeed">View</a>
+            <span class="toast-icon">🔔</span>
+            <span class="toast-text">New notification!</span>
+            <a href="/notificationfeed" class="toast-link">View</a>
+            <button class="toast-close">&times;</button>
         `;
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: #007bff;
-            color: white;
-            padding: 12px 16px;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            z-index: 1000;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            animation: slideIn 0.3s ease;
-        `;
-
+        
         document.body.appendChild(toast);
-
+        
+        const closeBtn = toast.querySelector('.toast-close');
+        closeBtn.addEventListener('click', () => {
+            toast.remove();
+        });
+        
         setTimeout(() => {
-            toast.style.animation = 'slideOut 0.3s ease';
-            setTimeout(() => toast.remove(), 300);
+            if (toast.parentNode) {
+                toast.style.opacity = '0';
+                setTimeout(() => {
+                    if (toast.parentNode) toast.remove();
+                }, 300);
+            }
         }, 5000);
     }
 
@@ -114,6 +150,15 @@ class NotificationWebSocket {
         if (notificationBadge) {
             notificationBadge.textContent = count > 0 ? count : '';
             notificationBadge.style.display = count > 0 ? 'flex' : 'none';
+
+            const button = document.getElementById('notifications-button');
+            if (button) {
+                if (count > 0) {
+                    button.classList.add('notification-active');
+                } else {
+                    button.classList.remove('notification-active');
+                }
+            }
         }
     }
 
@@ -122,27 +167,23 @@ class NotificationWebSocket {
 
         fetchNotifs(15, 0)
             .then(notifications => {
-                const activeUserRole = document.getElementById('active-user-role')?.dataset.value;
-                const activeUserName = document.getElementById('active-user-name')?.dataset.value;
-
                 const container = document.getElementById('notification-container');
 
                 if (container) {
                     container.innerHTML = '';
-                    notifications.forEach(notif => {
-                        const notifElement = createNotificationElement(notif);
-                        container.appendChild(notifElement);
-                    });
+                    if (notifications && notifications.length > 0) {
+                        notifications.forEach(notif => {
+                            const notifElement = createNotificationElement(notif);
+                            container.appendChild(notifElement);
+                        });
+                    } else {
+                        container.innerHTML = '<p>No notifications yet.</p>';
+                    }
                 }
                 window.stopLoadingNotifications = false;
-            });
-    }
-
-    fetchNotificationCount() {
-        fetch('api/notifications/count')
-            .then(response => response.json())
-            .then(data => {
-                this.updateNotificationCount(data.count);
+            })
+            .catch(error => {
+                console.error('Failed to refresh notifications:', error);
             });
     }
 
@@ -154,6 +195,8 @@ class NotificationWebSocket {
             setTimeout(() => {
                 this.connect();
             }, this.reconnectDelay * this.reconnectAttempts);
+        } else {
+            console.log('Max reconnect attempts reached');
         }
     }
 
@@ -165,40 +208,24 @@ class NotificationWebSocket {
     }
 
     send(message) {
-        if (this.isConnected && this.socket) {
+        if (this.isConnected && this.socket && this.socket.readyState === WebSocket.OPEN) {
             this.socket.send(JSON.stringify(message));
         }
     }
 }
 
-let notificationSocket;
+let notificationSocket = null;
 
-function initializeNotificationWebSocket() {
-    notificationSocket = new NotificationWebSocket();
-    notificationSocket.connect();
-
-    setInterval(() => {
-        if (notificationSocket.isConnected) {
-            notificationSocket.send({ type: 'ping' });
-        }
-    }, 30000);
+export function initializeNotificationWebSocket() {
+    if (!notificationSocket) {
+        notificationSocket = new NotificationWebSocket();
+        notificationSocket.connect();
+    }
+    return notificationSocket;
 }
 
-function initializePageScript() {
-    document.addEventListener("DOMContentLoaded", function() {
-        initializeNotificationWebSocket();
-
-        let notificationsJson = document.getElementById("notifications-data").dataset.json;
-        try {
-            let notifications = JSON.parse(notificationsJson);
-            const activeUserRole = document.getElementById("active-user-role").dataset.value;
-            const activeUserName = document.getElementById("active-user-name").dataset.value;
-
-            refreshNotifications(notifications);
-        } catch (error) {
-            console.error("Error parsing JSON:", error);
-        }
-    });
+export function getNotificationSocket() {
+    return notificationSocket;
 }
 
 window.addEventListener('beforeunload', () => {
@@ -206,3 +233,6 @@ window.addEventListener('beforeunload', () => {
         notificationSocket.disconnect();
     }
 });
+
+window.NotificationWebSocket = NotificationWebSocket;
+window.initializeNotificationWebSocket = initializeNotificationWebSocket;

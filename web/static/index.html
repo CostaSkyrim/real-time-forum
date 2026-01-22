@@ -81,7 +81,8 @@
             const requiredScripts = [
                 '/js/router.js',           // MUST LOAD FIRST
                 '/js/sendJsonReq.js',      // Depends on router
-                '/js/SseNotification.js',  // Depends on sendJsonReq
+                '/js/WsNotification.js',  // Depends on sendJsonReq
+                '/js/notification-init.js',
                 '/js/loadComponent.js'     // Depends on everything
             ];
 
@@ -119,6 +120,7 @@
             } else if (path === '/notificationfeed') {
                 pageScripts.push('/js/NotificationsPage.js');
                 pageScripts.push('/js/elementConstructor.js');
+                pageScripts.push('/js/WsNotification.js');
             } else if (path.startsWith('/superreport/')) {
                 pageScripts.push('/js/elementConstructor.js');
                 pageScripts.push('/js/SuperReportScript.js');
