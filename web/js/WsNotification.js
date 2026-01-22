@@ -1,5 +1,3 @@
-import { createNotificationElement, fetchNotifs } from "./elementConstructor";
-
 class NotificationWebSocket {
     constructor() {
         this.socket = null;
@@ -216,7 +214,7 @@ class NotificationWebSocket {
 
 let notificationSocket = null;
 
-export function initializeNotificationWebSocket() {
+function initializeNotificationWebSocket() {
     if (!notificationSocket) {
         notificationSocket = new NotificationWebSocket();
         notificationSocket.connect();
@@ -224,7 +222,7 @@ export function initializeNotificationWebSocket() {
     return notificationSocket;
 }
 
-export function getNotificationSocket() {
+function getNotificationSocket() {
     return notificationSocket;
 }
 

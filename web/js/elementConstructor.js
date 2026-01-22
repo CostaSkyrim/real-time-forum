@@ -988,7 +988,7 @@ async function fetchRemovedPosts(count, page) {
 
 
 
-export async function fetchNotifs(count, page) {
+async function fetchNotifs(count, page) {
 
     const data = {
         count: count,
@@ -1024,7 +1024,7 @@ async function fetchMoreNotifs() {
 }
 
 
-export function createNotificationElement(notification) {
+function createNotificationElement(notification) {
     const notificationDiv = document.createElement('div');
     notificationDiv.className = 'notification';
     
@@ -1263,5 +1263,3 @@ function createUserElement(user) {
 
     return container;
 }
-
-
