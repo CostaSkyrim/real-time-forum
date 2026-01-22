@@ -1,106 +1,181 @@
-function initializePageScript() {
-    document.addEventListener("DOMContentLoaded", function() {
+import { initializeNotificationWebSocket } from "./WsNotification";
+import { createNotificationElement, fetchNotifs } from "./elementConstructor";
 
-        let notificationsJson = document.getElementById("notifications-data").dataset.json;
+function refreshNotifications(notifications) {
 
-        try {
-            let notifications = JSON.parse(notificationsJson);
+    const notificationsSection = document.getElementById("notification-container");
+    if (!notificationsSection) return;
+    
+    notificationsSection.innerHTML = ``
 
-            const activeUserRole = document.getElementById("active-user-role").dataset.value
-            const activeUsername = document.getElementById("active-user-name").dataset.value
-
-            notifications = JSON.parse(notificationsJson)
-
-            refreshNotifications(notifications)
-
-        } catch (error) {
-            console.error("Error parsing JSON:", error);
-        }
-
-    });
-
-
-
-
-
-    function refreshNotifications(notifications) {
-
-        let notificationsSection = document.getElementById("notification-container");
-        notificationsSection.innerHTML = ``
-
-        if (!notifications || !Array.isArray(notifications) || notifications.length === 0) {
-            notificationsSection.innerHTML = "<p>No notifications yet.</p>";
-        } else {
-            notifications.forEach(notif => {
-                const activeUserRole = document.getElementById("active-user-role").dataset.value
-                const activeUsername = document.getElementById("active-user-name").dataset.value
-                let notifElement = createNotificationElement(notif, activeUserRole, activeUsername)
-
-                notificationsSection.appendChild(notifElement);
-            });
-        }
-
-        // hooknotificationEvents()
-    }
-
-    function appendNotifs(Notifs, activeUserRole, activeUserName) {
-        let NotifsSection = document.getElementById("notification-container");
-
-
-        Notifs.forEach(Notif => {
-            n = createNotificationElement(Notif, activeUserRole, activeUserName)
-            NotifsSection.appendChild(n)
+    if (!notifications || !Array.isArray(notifications) || notifications.length === 0) {
+        notificationsSection.innerHTML = "<p class='no-notifications'>No notifications yet.</p>";
+    } else {
+        notifications.forEach(notif => {
+            const notifElement = createNotificationElement(notif)
+            notificationsSection.appendChild(notifElement);
         });
 
-
+        addNotificationClickHandlers();
     }
+}
 
+function appendNotifs(Notifs) {
+    let NotifsSection = document.getElementById("notification-container");
+    if (!NotifsSection) return;
 
+    Notifs.forEach(Notif => {
+        n = createNotificationElement(Notif)
+        NotifsSection.appendChild(n)
+    });
 
-    window.stopLoadingNotifications = false;
-    let lastTriggerTimeNotifications = 0;
+    addNotificationClickHandlers();
+}
 
-    function handleScrollNotification() {
-        const now = Date.now();
+function addNotificationClickHandlers() {
+    document.querySelectorAll('.notification').forEach(notification => {
+        notification.addEventListener('click', function(e) {
+            // don't trigger if user clicked a link inside a notif
+            if (e.target.tagName === 'A') return;
 
-        if (window.stopLoadingNotifications == false) {
-            if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 200) {
-                if (now >= lastTriggerTimeNotifications + 1000) {
-                    lastTriggerTimeNotifications = now;
-                    fetchMoreNotifs()
-                        .then(moreNotifications => {
-                            const activeUserRole = document.getElementById('active-user-role').dataset.value
-                            const activeUserName = document.getElementById('active-user-name').dataset.value
+            const notificationId = this.dataset.notificationId;
+            const targetId = this.dataset.targetId;
+            const targetType = this.dataset.targetType;
 
+            if (notificationId) {
+                markNotificationAsSeen([parseInt(notificationId)]);
 
-                            if (moreNotifications.length == 0) {
+                if (targetId && targetType) {
+                    // we could add navigation logic here
+                    console.log(`Navigate to ${targetType} ${targetId}`)
+                }
+            }
+        });
+    });
+}
 
-                                window.stopLoadingNotifications = true;
-                            } else {
-                                if (moreNotifications) {
-                                    appendNotifs(moreNotifications, activeUserRole, activeUserName);
-                                }
-                            }
-                        })
-                        .catch(error => {
+function markNotificationAsSeen(notificationIds) {
+    if (!notificationIds || notificationIds.length === 0) return;
 
-                            window.stopLoadingNotifications = true;
-                            console.log("Error fetching more Notifications:", error);
-                        });
+    fetch('/notificationseen', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ notification_ids: notificactionIds })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            notificationIds.forEach(id => {
+                const notifElement = document.querySelector(`[data-notification-id="${id}"]`);
+                if (notifElement) {
+                    const newBadge = notifElement.querySelector('.new-notification');
+                    if (newBadge) {
+                        newBadge.remove();
+                    }
+                }
+            });
+        }
+    })
+    .catch(error => console.error('Failed to mark notifs as seen:', error));
+}
+
+window.stopLoadingNotifications = false;
+let lastTriggerTimeNotifications = 0;
+window.nextNotifPage = 1;
+
+function handleScrollNotification() {
+    const now = Date.now();
+
+    if (window.stopLoadingNotifications) return;
+    
+    if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 200) {
+        if (now >= lastTriggerTimeNotifications + 1000) {
+            lastTriggerTimeNotifications = now;
+            fetchNotifs(15, window.nextNotifPage)
+                .then(moreNotifications => {
+                    if (moreNotifications.length === 0) {
+                        window.stopLoadingNotifications = true;
+
+                        const container = document.getElementById('notification-container');
+
+                        if (container) {
+                            const endMessage = document.createElement('p');
+                            endMessage.className = 'no-more-notifications';
+                            endMessage.textContent = 'No more notifications to load';
+
+                            container.appendChild(endMessage);
+                        }
+                    } else {
+                        window.nextNotifPage++;
+                        appendNotifs(moreNotifications);
+                    }
+                })
+                .catch(error => {
+
+                    window.stopLoadingNotifications = true;
+                    console.log("Error fetching more Notifications:", error);
+                });
+        }
+    }
+}
+
+function setupNotificationBadge() {
+    const badge = document.getElementById('notification-badge');
+    const button = document.getElementById('notifications-button');
+
+    if (badge && button) {
+        button.addEventListener('click', function() {
+            if (badge.textContent && badge.textContent !== '') {
+                // mark all as seen
+                const unseenNotifs = Array.from(document.querySelectorAll('.notification:has(.new-notification)'))
+                    .map(el => parseInt(el.dataset.notificationId))
+                    .filter(id => !isNaN(id));
+                
+                if (unseenNotifs.length > 0) {
+                    markNotificationAsSeen(unseenNotifs);
                 }
 
+                badge.textContent = '';
+                badge.style.display = 'none';
+                button.classList.remove('notification-active');
             }
-        }
+        });
+    }
+}
 
+function initializePage() {
+    initializeNotificationWebSocket();
+
+    const notificiationsDataElement = document.getElementById('notifications-data');
+    if (notificiationsDataElement) {
+        try {
+            const notificationsJson = notificiationsDataElement.dataset.json;
+            if (notificationsJson) {
+                const notifications = JSON.parse(notificationsJson);
+                refreshNotifications(notifications);
+            }
+        } catch (error) {
+            console.error("Error parsing notifs json:", error);
+        }
     }
 
-
-
-
-
+    setupNotificationBadge();
 
     window.addEventListener("scroll", handleScrollNotification);
 }
 
-document.addEventListener("DOMContentLoaded", initializePageScript);
-document.addEventListener("spa-content-loaded", initializePageScript);
+if (document.readyState === 'loading') {
+    document.addEventListener("DOMContentLoaded", initializePage);
+} else {
+    initializePage();
+}
+
+document.addEventListener("spa-content-loaded", initializePage);
+
+export {
+    initializePage,
+    refreshNotifications,
+    appendNotifs
+}

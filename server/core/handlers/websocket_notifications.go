@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
+	"time"
 
 	"forum/persistence/database"
 	"forum/server/core/config"
@@ -45,12 +47,21 @@ func NotificationWebSocketHandler(writer http.ResponseWriter, request *http.Requ
 
 	go func() {
 		hasUnseen, count, err := db.CountNotifications(nil, nil, int(activeUser.ID))
-		if err == nil && hasUnseen {
-			client.Send <- websocket.Message{
+		if err != nil {
+			log.Printf("Failed to get initial notification count for user %d: %v", activeUser.ID, err)
+			return
+		}
+
+		if hasUnseen {
+			select {
+			case client.Send <- websocket.Message{
 				Type: "notification_count",
 				Payload: websocket.NotificationMessage{
 					Count: count,
 				},
+			}:
+			case <-time.After(5 * time.Second):
+				log.Printf("Timeout sending notification count to user ID %d", activeUser.ID)
 			}
 		}
 	}()
