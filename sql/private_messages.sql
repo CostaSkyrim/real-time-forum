@@ -11,3 +11,6 @@ CREATE TABLE IF NOT EXISTS private_messages (
 
 CREATE INDEX IF NOT EXISTS idx_private_messages_conversation
 ON private_messages(sender_id, receiver_id, timestamp);
+
+CREATE INDEX IF NOT EXISTS idx_private_messages_unread 
+ON private_messages(receiver_id, is_read) WHERE is_read = FALSE;

@@ -855,3 +855,66 @@ const (
 	    SELECT %s FROM %s WHERE Id = ?
     )`
 )
+
+// MESSAGES --------------------------------------------------------------
+
+const (
+	INSERT_PRIVATE_MESSAGE = `
+	INSERT INTO private_messages (sender_id, receiver_id, content, timestamp, is_read)
+	VALUES (?, ?, ?, ?, ?)`
+
+	GET_UNREAD_MESSAGES = `
+	SELECT
+		pm.id,
+		pm.sender_id,
+		pm.content,
+		pm.timestamp,
+		u.user_name as sender_name
+	FROM private_messages pm
+	JOIN User u ON pm.sender_id = u.Id
+	WHERE pm.receiver_id = ? AND pm.is_read = FALSE
+	ORDER BY pm.timestamp ASC`
+
+	MARK_MESSAGE_READ = `
+	UPDATE private_messages
+	SET is_read = true
+	WHERE id = ?`
+
+	GET_CONVERSATION = `
+	SELECT
+		pm.id,
+		pm.sender_id,
+		pm.receiver_id,
+		pm.content,
+		pm.timestamp,
+		pm.is_read,
+		sender.user_name as sender_name,
+		receiver.user_name as receiver_name
+	FROM private_messages pm
+	JOIN User sender ON pm.sender_id = sender.Id
+	JOIN User receiver ON pm.receiver_id = receiver.Id
+	WHERE (pm.sender_id = ? AND pm.receiver_id = ?)
+		OR (pm.sender_id = ? AND pm.receiver_id = ?)
+	ORDER BY pm.timestamp DESC
+	LIMIT ? OFFSET ?`
+
+	GET_CONVERSATION_LIST = `
+	SELECT
+		CASE
+			WHEN pm.sender_id = ? THEN pm.receiver_id
+			ELSE pm.sender_id
+		END as other_user_id,
+		u.user_name,
+		pm.content,
+		SUM(CASE WHEN pm.receiver_id = ? AND pm.is_read = FALSE THEN 1 ELSE 0 END) as unread_count,
+		MAX(pm.timestamp) as last_message_time
+	FROM private_messages pm
+	JOIN User u ON (CASE
+		WHEN pm.sender_id = ? THEN pm.receiver_id
+		ELSE pm.sender_id
+	END) = u.Id
+	WHERE pm.sender_id = ? OR pm.receiver_id = ?
+	GROUP BY other_user_id
+	ORDER BY last_message_time DESC
+	LIMIT ? OFFSET ?`
+)
