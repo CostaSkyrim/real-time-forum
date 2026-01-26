@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/static/styleHome.css">
     <link rel="stylesheet" href="/static/styleModals.css">
     <link rel="stylesheet" href="/static/styleCreatePost.css">
+    <link rel="stylesheet" href="/static/styleOnlineUsers.css">
     <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
 
     <style>
@@ -53,7 +54,7 @@
     <!-- Modals container (will be populated from first page) -->
     <div id="modals-container"></div>
 
-    <!-- Load router FIRST, then other scripts -->
+    <script src="/js/OnlineUsersWidget.js"></script>
     <script src="/js/router.js"></script>
 
     <script>
@@ -76,10 +77,12 @@
             document.head.appendChild(script);
         }
 
+        // Initialize Online Users Widget
+        const onlineUsersWidget = new OnlineUsersWidget();
+
         // Load scripts in correct order
         document.addEventListener('DOMContentLoaded', () => {
             const requiredScripts = [
-                '/js/router.js',           // MUST LOAD FIRST
                 '/js/sendJsonReq.js',      // Depends on router
                 '/js/WsNotification.js',  // Depends on sendJsonReq
                 '/js/notification-init.js',

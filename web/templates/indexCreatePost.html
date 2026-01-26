@@ -16,6 +16,9 @@
 
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
     <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
+
+    <!-- Online Users Widget Script -->
+    <script src="/js/OnlineUsersWidget.js"></script>
 </head>
 
 
@@ -39,27 +42,28 @@
             <!-- Middle Section -->
             <div class="post-container">
                 <form id="createPostForm" enctype="multipart/form-data" method="POST">
-                <p>Title:</p>
-                <input id="postTitle" style="width: 600px;" type="text">
-                <div id="category-options" style="display: flex; flex-wrap: wrap; gap: 8px;">
-                    {{range .Categories}}
+                    <p>Title:</p>
+                    <input id="postTitle" style="width: 600px;" type="text">
+                    <div id="category-options" style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        {{range .Categories}}
                         <div class="category-option" data-category="{{.}}">{{.}}</div>
-                    {{end}}
-                </div>
-                <input id="postCategories" style="width: 400px;" type="text" readonly placeholder="Select categories"/>
-                <p>Body:</p>
-                <textarea id="postBody" cols="40" rows="5" style="width: 100%; height: 300px; display:block;"
-                    type="textarea"></textarea>
+                        {{end}}
+                    </div>
+                    <input id="postCategories" style="width: 400px;" type="text" readonly
+                        placeholder="Select categories" />
+                    <p>Body:</p>
+                    <textarea id="postBody" cols="40" rows="5" style="width: 100%; height: 300px; display:block;"
+                        type="textarea"></textarea>
 
 
-                <label for="postImage" class="custom-file-upload">Upload Image</label>
-                <input type="file" id="postImage" name="image" accept="image/*">
-                <small>Max file size: 20MB</small><br> <!-- vag: Adding warning here -->
+                    <label for="postImage" class="custom-file-upload">Upload Image</label>
+                    <input type="file" id="postImage" name="image" accept="image/*">
+                    <small>Max file size: 20MB</small><br> <!-- vag: Adding warning here -->
 
-                <button id="sendButtonCreatePost" class="send-post-btn">Submit Post</button>
-                
-                <!-- <p id="createPostResponse">response</p> -->
-                <div id="createPostResponse" class="response"></div>
+                    <button id="sendButtonCreatePost" class="send-post-btn">Submit Post</button>
+
+                    <!-- <p id="createPostResponse">response</p> -->
+                    <div id="createPostResponse" class="response"></div>
                 </form>
             </div>
 
@@ -78,30 +82,30 @@
 
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const categoryOptions = document.querySelectorAll('.category-option');
-    const input = document.getElementById('postCategories');
+    document.addEventListener('DOMContentLoaded', function () {
+        const categoryOptions = document.querySelectorAll('.category-option');
+        const input = document.getElementById('postCategories');
 
-    const selectedCategories = new Set();
+        const selectedCategories = new Set();
 
-    categoryOptions.forEach(option => {
-        option.addEventListener('click', () => {
-            const category = option.dataset.category;
+        categoryOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                const category = option.dataset.category;
 
-            if (selectedCategories.has(category)) {
-                selectedCategories.delete(category);
-                option.classList.remove('selected');
-            } else {
-                if (selectedCategories.size >= 5) {
-                    showErrorPopup("Only up to 5 categories can be selected");
-                    return;
+                if (selectedCategories.has(category)) {
+                    selectedCategories.delete(category);
+                    option.classList.remove('selected');
+                } else {
+                    if (selectedCategories.size >= 5) {
+                        showErrorPopup("Only up to 5 categories can be selected");
+                        return;
+                    }
+                    selectedCategories.add(category);
+                    option.classList.add('selected');
                 }
-                selectedCategories.add(category);
-                option.classList.add('selected');
-            }
 
-            input.value = Array.from(selectedCategories).join(', ');
+                input.value = Array.from(selectedCategories).join(', ');
+            });
         });
     });
-});
 </script>

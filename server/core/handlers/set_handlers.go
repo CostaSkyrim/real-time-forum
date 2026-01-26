@@ -78,6 +78,7 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 		// ========== APIS ===========
 		makeEndpoint("/image/", 40, 20, GUEST, serveImageAPI, ALLOWBANNED),
 		makeEndpoint("/useractivity/", 40, 20, GUEST, userActivityAPI, ALLOWBANNED),
+		makeEndpoint("/api/users/online", 40, 20, GUEST, GetOnlineUsersHandler, ALLOWBANNED),
 
 		// ========== PAGE HANDLERS ==========
 		// Basic pages

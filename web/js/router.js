@@ -35,7 +35,7 @@ class SPARouter {
                 })
                     .then(response => response.text())
                     .then(html => {
-                        // Extract just the content from the response
+                        // Extract the content from the response
                         this.extractAndLoadContent(html, form.action);
                     });
             }
@@ -93,16 +93,16 @@ class SPARouter {
 
         let content;
 
-        // Extract only the main content (adjust selector as needed)
+        // Extract only the main content
         if (hasFullPageStructure) {
             content = doc.querySelector('#content-container') ||
-                        doc.querySelector('.layout') ||
-                        doc.querySelector('main') ||
-                        doc.body;
+                doc.querySelector('.layout') ||
+                doc.querySelector('main') ||
+                doc.body;
         } else {
             content = doc.body;
         }
-        
+
         // Update the content
         this.contentContainer.innerHTML = content.innerHTML;
 
@@ -183,3 +183,9 @@ class SPARouter {
 
 // Create global router instance
 window.router = new SPARouter();
+
+// Initialize Online Users Widget after router is ready
+if (window.onlineUsersWidget) {
+    console.log('Initializing Online Users Widget');
+    window.onlineUsersWidget.init();
+}

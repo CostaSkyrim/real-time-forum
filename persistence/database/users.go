@@ -419,3 +419,61 @@ func (db *DataBase) UpdateUserKarma() error {
 	}
 	return nil
 }
+
+func (db *DataBase) GetAllActiveUsers() ([]*config.User, error) {
+	errMsg := "GetAllActiveUsers: %w"
+
+	ctx, cancel, exor := db.newCtxTx(nil)
+	defer cancel()
+
+	rows, err := exor.QueryContext(ctx, GET_ALL_ACTIVE_USERS)
+	if err != nil {
+		return nil, fmt.Errorf(errMsg, err)
+	}
+	defer rows.Close()
+
+	var users []*config.User
+	var allErrors []error
+
+	for rows.Next() {
+		u := config.NewUser()
+		var age sql.NullInt64
+		var gender sql.NullInt64
+		var firstName sql.NullString
+		var lastName sql.NullString
+
+		err := rows.Scan(
+			&u.ID, &u.UserName, &u.ProfilePic, &u.Bio, &u.TotalKarma,
+			&u.Role, &age, &gender, &firstName, &lastName, &u.Email,
+		)
+		if err != nil {
+			allErrors = append(allErrors, err)
+			continue
+		}
+
+		if age.Valid {
+			u.Age = int(age.Int64)
+		}
+		if gender.Valid {
+			u.Gender = int(gender.Int64)
+		}
+		if firstName.Valid {
+			u.FirstName = firstName.String
+		}
+		if lastName.Valid {
+			u.LastName = lastName.String
+		}
+
+		users = append(users, u)
+	}
+
+	if err = rows.Err(); err != nil {
+		return users, fmt.Errorf(errMsg, err)
+	}
+
+	if allErrors != nil {
+		return users, fmt.Errorf(errMsg+" multiple errors: %w", errors.Join(allErrors...))
+	}
+
+	return users, nil
+}

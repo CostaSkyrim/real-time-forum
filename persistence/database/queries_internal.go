@@ -164,6 +164,12 @@ const (
 	WHERE UserID = ? 
         AND SessionToken != ? 
         AND ExpiresAt > ?`
+
+	GET_ALL_ACTIVE_USERS = `
+    SELECT Id, UserName, ProfilePic, Bio, TotalKarma, Role, Age, Gender, FirstName, LastName, Email
+    FROM User
+    WHERE Removed = 0 AND Deleted = 0 AND Banned = 0
+    ORDER BY UserName ASC`
 )
 
 // POST ---------------------------------
