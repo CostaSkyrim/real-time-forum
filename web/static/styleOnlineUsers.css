@@ -2,18 +2,26 @@
 .online-users-sidebar {
     position: fixed;
     right: 0;
-    top: 80px;
+    top: 60px;
     width: 300px;
-    height: calc(100vh - 80px);
+    height: calc(100vh - 60px);
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     border-left: 2px solid #0f3460;
-    overflow-y: auto;
-    z-index: 100;
+    overflow-y: hidden;
+    z-index: 999;
     box-shadow: -2px 0 10px rgba(0, 0, 0, 0.3);
     padding: 0;
     margin: 0;
     display: flex;
     flex-direction: column;
+}
+
+/* Main container for scrollable content */
+.online-users-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 /* Header of the sidebar */
@@ -24,6 +32,7 @@
     position: sticky;
     top: 0;
     z-index: 101;
+    flex-shrink: 0;
 }
 
 .online-users-header h3 {
@@ -48,6 +57,38 @@
     font-size: 12px;
     font-weight: bold;
     margin-left: 5px;
+}
+
+/* Scrollable area for users list */
+.online-users-scrollable {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+    padding: 0;
+}
+
+/* Section headers that stick during scroll */
+.users-section-header {
+    position: sticky;
+    top: 0; /* Sticks to the top of scrollable area */
+    z-index: 10;
+    padding: 10px 15px;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+}
+
+.online-section .users-section-header {
+    color: #00d4ff;
+    background: rgba(0, 212, 255, 0.05);
+}
+
+.offline-section .users-section-header {
+    color: #808080;
+    background: rgba(128, 128, 128, 0.05);
+    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
 }
 
 /* Users list container */
@@ -183,56 +224,34 @@
 }
 
 /* Scrollbar styling */
-.online-users-list::-webkit-scrollbar {
+.online-users-scrollable::-webkit-scrollbar {
     width: 6px;
 }
 
-.online-users-list::-webkit-scrollbar-track {
+.online-users-scrollable::-webkit-scrollbar-track {
     background: rgba(0, 0, 0, 0.2);
 }
 
-.online-users-list::-webkit-scrollbar-thumb {
+.online-users-scrollable::-webkit-scrollbar-thumb {
     background: rgba(0, 212, 255, 0.3);
     border-radius: 3px;
 }
 
-/* Users section header */
-.users-section {
-    padding: 10px 0;
-}
-
-.section-title {
-    padding: 10px 15px;
-    font-size: 16px;
-    font-weight: 600;
-    color: #00d4ff;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: rgba(0, 212, 255, 0.05);
-    border-bottom: 1px solid rgba(0, 212, 255, 0.2);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-}
-
-.offline-section .section-title {
-    color: #808080;
-    background: rgba(128, 128, 128, 0.05);
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-}
-
-.online-users-list::-webkit-scrollbar-thumb:hover {
+.online-users-scrollable::-webkit-scrollbar-thumb:active {
     background: rgba(0, 212, 255, 0.5);
 }
 
+/* Ensure the entire sidebar stays at the top */
 @media (max-width: 1200px) {
+    .online-users-sidebar {
+        width: 280px;
+    }
+
+    #content-container {
+        margin-right: 280px;
+    }
+
     body.online-users-visible #app-content {
         margin-right: 0;
     }
-}
-
-/* Adjust content to accommodate sidebar */
-#content-container {
-    margin-right: 280px;
-    transition: margin-right 0.3s ease;
 }

@@ -5,49 +5,145 @@
     box-sizing: border-box;
 }
 
-body, html {
-    margin: 0;
-    padding: 0;
+/* Ensure html and body have no scrolling issues */
+html {
+    scroll-padding-top: 60px; /* Reserve space for fixed header */
 }
 
-
-/* Body Styling */
 body {
     font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
     background-color: #f4f4f4;
+    padding-top: 60px; /* Add padding to body to prevent content from hiding under header */
 }
 
-
-/* Content Container */
+/* Remove the padding-top from #content-container since we added it to body */
 #content-container {
     position: relative;
     transition: filter 0.3s ease;
+    margin-right: 300px;
+    padding-top: 0; /* Remove this line since body now has the padding */
 }
 
-/* Background blur effect */
-#content-container.blurred {
-    filter: blur(5px);
-}
-
-
+/* Make sure header is fixed with the highest z-index */
 header {
-    background: #333;
-    color: white;
-    padding: 10px;
-    text-align: center;
-    font-size: 16px;
-    height: 50px;
-    line-height: 50px;
-    position: fixed;
-    top: 0;
-    left: 0; /* Ensure header starts at the left edge */
-    width: 100vw; /* Full width of the viewport */
-    z-index: 1000;
+    position: fixed !important; /* Force fixed positioning */
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    z-index: 9999 !important; /* Very high z-index to ensure it's on top */
+    background: #333 !important;
+    color: white !important;
+    padding: 5px 10px !important;
+    text-align: center !important;
+    font-size: 16px !important;
+    height: 60px !important;
+    line-height: 50px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 15px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Add this CSS reset for potential inherited styles */
+#header-container {
+    all: initial;
+}
+
+/* Ensure header container doesn't interfere */
+#header-container > * {
+    all: unset;
+}
+
+/* Add this rule to ensure the layout starts below the header */
+.layout {
     display: flex;
-    /* justify-content: center;
-    align-items: center; */
+    justify-content: center;
+    margin: 20px 20px 20px; /* Reduced top margin since body has padding */
+    padding-top: 0;
+}
+
+/* Force all direct children of body to respect header spacing */
+body > *:not(header):not(#header-container) {
+    margin-top: 0;
+}
+
+/* Home button - left side */
+header #home-btn {
+    padding: 8px 15px;
+    background-color: #0066cc;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+header #home-btn:hover {
+    background-color: #0052a3;
+}
+
+/* Center search bar with flex container */
+header .search-bar-container {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Header search bar styling */
+header .search-bar {
+    padding: 8px 12px;
+    width: 250px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    background-color: white;
+    color: black;
+}
+
+/* Header user actions - push to right */
+header .header-user-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+/* Header buttons styling */
+header .search-btn,
+header .post-btn,
+header .login-btn,
+header .register-btn,
+header .logout-btn,
+header .logout-all-btn,
+header .mod-btn {
+    padding: 8px 15px;
+    background-color: #0066cc;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 14px;
+}
+
+header .search-btn:hover,
+header .post-btn:hover,
+header .login-btn:hover,
+header .register-btn:hover,
+header .logout-btn:hover,
+header .logout-all-btn:hover,
+header .mod-btn:hover {
+    background-color: #0052a3;
 }
 
 /* Adjusted search bar placement */
@@ -64,16 +160,6 @@ header {
     border-radius: 5px;
 }
 
-/* .search-btn {
-    background-color: #28a745;
-    padding: 10px 15px;
-    border: none;
-    color: white;
-    cursor: pointer;
-    border-radius: 5px;
-} */
-
-
 .layout {
     display: flex;
     justify-content: center;
@@ -89,7 +175,7 @@ header {
 .large-left-tab {
     position: fixed;
     left: 10px;
-    top: 20%;
+    top: 70px; /* Adjusted for fixed header */
     width: 250px;
     height: 400px;
     background-color: #fff1a8;
@@ -106,7 +192,7 @@ header {
 /* Sticky Notes */
 .sticky-note {
     position: fixed;
-    right: 10px;
+    right: 310px; /* Adjusted to account for online users sidebar */
     width: 200px;
     background-color: #fff1a8;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
@@ -117,7 +203,7 @@ header {
 
 /* Sticky note for create post button */
 .create-post-note {
-    top: 55%;
+    top: 70px; /* Adjusted for fixed header */
 }
 
 /* Centered Posts */
@@ -137,10 +223,11 @@ header {
     align-items: center;
     width: 100%;
 }
+
 /* Set the post-box to have a consistent width */
 .post-box, .like-dislike-container {
-    width: 100%; /* Ensures it fills available space */
-    max-width: 600px; /* Keeps it at a max width */
+    width: 100%;
+    max-width: 600px;
     background-color: white;
     border: 2px solid #ddd;
     border-radius: 10px;
@@ -151,6 +238,7 @@ header {
     flex-direction: column;
     justify-content: flex-start;
 }
+
 .post-title {
     font-size: 20px;
     font-weight: bold;
@@ -158,20 +246,20 @@ header {
     color: #333;
 }
 
-.login-note { top: 25%; }
-.register-note { top: 40%; }
-.post-note { top: 55%; }
+.login-note { top: 85px; } /* Adjusted for fixed header */
+.register-note { top: 160px; } /* Adjusted for fixed header */
+.post-note { top: 235px; } /* Adjusted for fixed header */
 
 /* testing */
 
 /* Ensure post + buttons are in one row */
 .post-wrapper {
     display: flex;
-    align-items: flex-start; /* Keeps items aligned */
+    align-items: flex-start;
     gap: 15px;
     padding: 10px;
     border-bottom: 1px solid #ddd;
-    width: 100%; /* Ensure it's the full width of the parent */
+    width: 100%;
 }
 
 /* Adjusted layout for like/dislike container */
@@ -181,50 +269,32 @@ header {
     align-items: center;
     justify-content: flex-start;
     gap: 10px;
-    margin-top: 30px; /* Ensures it stays aligned with the post title */
-    width: 70px; /* Fixed width for button container */
-    margin-right: 10px; /* Prevents button container from being misaligned */
+    margin-top: 30px;
+    width: 70px;
+    margin-right: 10px;
 }
-
 
 /* Ensures proper alignment of content inside .post-box */
 .post-details {
     margin-top: 10px;
 }
 
-/* .like-button, .dislike-button {
-    border: none;
-    background-color: #f0f0f0;
-    padding: 5px 10px;
-    cursor: pointer;
-    font-size: 16px;
-    border-radius: 5px;
-    transition: 0.2s;
-} */
-
 .like-button, .dislike-button {
     background: none;
     border: none;
     font-size: 24px;
-    /* cursor: pointer; */
-    /* transition: color 0.3s ease; */
 }
 
 .post-vote, .com-vote-down, .com-vote-up {
-    /* background: none; */
-    /* background-color: #f0f0f0; */
-    /* border: none; */
     cursor: pointer;
-    /* transition: color 0.3s ease; */
 }
-
 
 .like-button i {
     color: gray;
 }
 
 .like-button.active i {
-    color: rgb(8, 209, 45); /* When liked */
+    color: rgb(8, 209, 45);
 }
 
 .dislike-button i {
@@ -232,40 +302,20 @@ header {
 }
 
 .dislike-button.active i {
-    color: red; /* When disliked */
+    color: red;
 }
-
-/* .like-button.active:hover, .dislike-button.active:hover {
-    background-color: rgb(204, 190, 190);
-} */
-
-/* .like-button:hover {
-    background-color: #a0e3a0;
-} */
-
-/* .dislike-button:hover {
-    background-color: #e3a0a0;
-} */
-
-/* Styling for like/dislike counts above and below buttons */
-/* .like-count, .dislike-count { */
-    /* visibility: hidden; Or you can use display: none; */
-    /* font-size: 14px;
-    font-weight: bold;
-    margin-bottom: 5px; Space between button and count */
-/* } */
 
 /* Tooltip container */
 .score-display {
     position: relative;
     display: inline-block;
-    cursor: pointer; /* Change mouse to pointer on hover */
+    cursor: pointer;
 }
 
 /* Tooltip text */
 .score-display .tooltip {
     visibility: hidden;
-    width: 150px; /* Adjust width based on your content */
+    width: 150px;
     background-color: rgba(0, 0, 0, 0.7);
     color: #fff;
     text-align: center;
@@ -273,12 +323,12 @@ header {
     padding: 5px;
     position: absolute;
     z-index: 1;
-    bottom: 50%; /* Position above the score */
-    right: 100%; /* Position the tooltip to the left of the score */
-    margin-right: 12px; /* Adjust space between the score and tooltip */
+    bottom: 50%;
+    right: 100%;
+    margin-right: 12px;
     opacity: 0;
     transition: opacity 0.3s;
-    pointer-events: none; /* Prevent the tooltip from blocking the buttons */
+    pointer-events: none;
 }
 
 /* Show the tooltip on hover */
@@ -290,31 +340,26 @@ header {
 /* Default background color for positive score */
 .score-display {
     display: inline-block;
-    background-color: #4CAF50;  /* Green for positive */
+    background-color: #4CAF50;
     color: white;
     padding: 5px 10px;
     border-radius: 5px;
     font-size: 16px;
     font-weight: bold;
     cursor: pointer;
-    /* margin-right: 10px; */
     position: relative;
     transition: background-color 0.3s ease;
 }
 
 /* Negative score background color */
 .score-display.negative {
-    background-color: #f44336;  /* Red for negative */
+    background-color: #f44336;
 }
 
 /* Zero score background color */
 .score-display.zero {
-    background-color: #9e9e9e;  /* Grey for zero */
+    background-color: #9e9e9e;
 }
-
-
-
-
 
 /* create post */
 
@@ -338,9 +383,7 @@ header {
     border-color: #4f8fff;
 }
 
-
 /* end of create post css */
-
 
 .comments-count {
     display: flex;
@@ -365,10 +408,9 @@ header {
 .vote-comment-wrapper {
     display: flex;
     flex-direction: column;
-    align-items: flex-start; /* Or center */
+    align-items: flex-start;
     gap: 10px;
 }
-
 
 /* AAAAAAAAAAAAAAAAAAAAA */
 
@@ -376,26 +418,24 @@ header {
 .category-panel {
     display: none;
     position: fixed;
-    left: 0;  /* Panel comes from the left side */
-    top: 300px;  /* Set a margin from the top */
-    width: 39%;  /* Takes up 40% of the screen width */
-    max-height: calc(100% - 300px);  /* Maximum height, ensuring it doesn't extend beyond the bottom of the screen */
+    left: 0;
+    top: 70px; /* Adjusted for fixed header */
+    width: 39%;
+    max-height: calc(100% - 70px);
     background-color: #6d5b5b;
     padding: 20px;
-    overflow-y: auto;  /* Allow scrolling if categories overflow */
-    z-index: 1000;  /* Make sure it's above other content */
-    transition: transform 0.3s ease-in-out;  /* Smooth sliding transition */
-    transform: translateX(-100%);  /* Initially hidden off-screen to the left */
+    overflow-y: auto;
+    z-index: 1000;
+    transition: transform 0.3s ease-in-out;
+    transform: translateX(-100%);
     border-top-right-radius: 10px;
     border-bottom-right-radius: 10px;
-
-
 }
 
 /* Button to toggle the sidebar */
 .sidebar-toggle-btn {
     position: fixed;
-    top: 240px;
+    top: 70px; /* Adjusted for fixed header */
     left: 40px;
     background-color: #4CAF50;
     color: white;
@@ -421,15 +461,16 @@ header {
     margin: 2px;
     transition: background-color 0.3s ease;
 }
+
 /* Hover effect for non-selected categories */
 .category-option:hover {
-    background-color: #ddd;  /* Light highlight on hover */
+    background-color: #ddd;
 }
 
 .category-option.selected {
-    background-color: #007bff; /* Blue background when selected */
-    color: white;  /* Change text color to white */
-    border-color: #0056b3; /* Darker blue border */
+    background-color: #007bff;
+    color: white;
+    border-color: #0056b3;
 }
 
 /* selected categories */
@@ -448,12 +489,12 @@ header {
 /* Style for the "Currently Selected" tab */
 #selected-categories-container {
     position: fixed;
-    top: 35%; /* Position higher on the left side */
+    top: 85px; /* Adjusted for fixed header */
     left: 0;
     background-color: rgba(0, 0, 0, 0.5);
     padding: 10px;
     border-radius: 10px;
-    display: none; /* Initially hidden */
+    display: none;
     z-index: 999;
 }
 
@@ -470,16 +511,15 @@ header {
     color: white;
     padding: 10px 20px;
     border-radius: 5px;
-    margin-bottom: 5px; /* Add spacing between boxes */
-    font-size: 14px;  /* Ensure the text is large enough to be readable */
+    margin-bottom: 5px;
+    font-size: 14px;
 }
-
 
 /* group buttons */
 
 .filter-group {
     position: fixed;
-    top: 110px;
+    top: 70px; /* Adjusted for fixed header */
     left: 50px;
     display: flex;
     align-items: center;
@@ -488,7 +528,7 @@ header {
 
 .sort-group {
     position: fixed;
-    top: 170px;
+    top: 130px; /* Adjusted for fixed header */
     left: 50px;
     display: flex;
     align-items: center;
@@ -533,5 +573,55 @@ header {
 }
 
 .add-remove-categories {
-    top: 65%
+    top: 200px; /* Adjusted for fixed header */
+}
+
+/* Responsive adjustments */
+@media (max-width: 1200px) {
+    #content-container {
+        margin-right: 280px;
+    }
+    
+    .sticky-note {
+        right: 290px;
+    }
+    
+    .online-users-sidebar {
+        width: 280px;
+    }
+}
+
+/* For smaller screens */
+@media (max-width: 992px) {
+    #content-container {
+        margin-right: 0;
+        padding-top: 60px; /* Maintain space for header */
+    }
+    
+    .online-users-sidebar {
+        display: none; /* Hide sidebar on smaller screens */
+    }
+    
+    .sticky-note {
+        right: 10px;
+    }
+    
+    .layout {
+        margin: 20px;
+    }
+    
+    .middle-section {
+        width: 90%;
+    }
+    
+    header .search-bar {
+        width: 200px;
+    }
+    
+    .filter-group,
+    .sort-group {
+        position: static;
+        margin: 10px;
+        justify-content: center;
+    }
 }

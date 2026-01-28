@@ -8,6 +8,7 @@
     <title>Generic Forum - Home</title>
     <link rel="stylesheet" href="/static/styleHome.css">
     <link rel="stylesheet" href="/static/styleModals.css">
+    <link rel="stylesheet" href="/static/styleOnlineUsers.css">
 
 
     <!-- HIDDEN ELEMENTS -->
@@ -20,13 +21,13 @@
     <script src="/js/OnlineUsersWidget.js"></script>
 </head>
 
-<body>
+<body style="padding-top: 60px;">
 
     <!-- Store the IsLoggedIn value in a hidden element or data attribute -->
     <div id="auth-status" data-logged-in="{{ .IsLoggedIn }}"></div>
 
     <!-- Placeholder for Header -->
-    <div id="header-container"></div>
+    <div id="header-container" style="position: fixed; top: 0; left: 0; right: 0; z-index: 9999;"></div>
 
 
     <!-- Placeholder for Modals -->
@@ -36,7 +37,7 @@
     <div id="content-container">
 
         <div class="layout">
-  
+
 
             <!-- Container for the currently selected categories -->
             <div id="selected-categories-container"></div>
@@ -101,6 +102,7 @@
     <script src="/js/sendJsonReq.js" defer></script>
     <script src="/js/WsNotification.js" defer></script>
     <script src="/js/IndexHomeScript.js" defer></script>
+    <script src="/js/fixHeader.js" defer></script>
 </body>
 
 

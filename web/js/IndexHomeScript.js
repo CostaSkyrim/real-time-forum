@@ -1,6 +1,7 @@
 function initializePageScript() {
     let selectedCategories = [];
 
+    // Header is automatically fixed by fixHeader.js script
     initializeButtonGroups();      // Initialize button groups (filtering and sorting)
     initializeCategorySelection(); // Initialize category selection
     initializeSidebarToggle();     // Initialize sidebar toggle behavior
@@ -12,7 +13,7 @@ function initializePageScript() {
             group.addEventListener('click', (event) => {
                 const button = event.target.closest('button');
                 if (!button) return;
-                
+
                 event.preventDefault();
 
                 // Handle the active state toggle for the clicked button

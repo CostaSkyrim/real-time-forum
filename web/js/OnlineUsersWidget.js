@@ -21,23 +21,27 @@ class OnlineUsersWidget {
         try {
             // Create the widget HTML
             const widgetHTML = `
-                <div id="online-users-sidebar" class="online-users-sidebar">
-                    <div class="online-users-header">
-                        <h3>
-                            Users
-                            <span class="online-count-badge" id="online-count">0</span>
-                        </h3>
-                    </div>
-                    <ul class="online-users-list" id="online-users-list">
-                        <div class="online-users-empty">
-                            <div class="empty-icon">
-                                <i class="fas fa-user-slash"></i>
-                            </div>
-                            <p>Loading users...</p>
+    <div id="online-users-sidebar" class="online-users-sidebar">
+        <div class="online-users-header">
+            <h3>
+                Users
+                <span class="online-count-badge" id="online-count">0</span>
+            </h3>
+        </div>
+        <div class="online-users-container">
+            <div class="online-users-scrollable" id="online-users-scrollable">
+                <ul class="online-users-list" id="online-users-list">
+                    <div class="online-users-empty">
+                        <div class="empty-icon">
+                            <i class="fas fa-user-slash"></i>
                         </div>
-                    </ul>
-                </div>
-            `;
+                        <p>Loading users...</p>
+                    </div>
+                </ul>
+            </div>
+        </div>
+    </div>
+`;
 
             // Inject the widget into the page
             const container = document.createElement('div');
@@ -144,13 +148,13 @@ class OnlineUsersWidget {
         // Empty state
         if (this.allUsers.length === 0) {
             this.usersList.innerHTML = `
-                <div class="online-users-empty">
-                    <div class="empty-icon">
-                        <i class="fas fa-user-slash"></i>
-                    </div>
-                    <p>No users available</p>
+            <div class="online-users-empty">
+                <div class="empty-icon">
+                    <i class="fas fa-user-slash"></i>
                 </div>
-            `;
+                <p>No users available</p>
+            </div>
+        `;
             return;
         }
 
@@ -160,7 +164,7 @@ class OnlineUsersWidget {
         const onlineUsers = this.allUsers;
         if (onlineUsers.length > 0) {
             html += '<div class="users-section online-section">';
-            html += '<div class="section-title">Online (' + onlineUsers.length + ')</div>';
+            html += '<div class="users-section-header">Online (' + onlineUsers.length + ')</div>';
             onlineUsers.forEach(user => {
                 html += this.createUserElement(user, true);
             });
