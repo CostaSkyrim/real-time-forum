@@ -145,66 +145,12 @@ body {
     filter: blur(5px);
 }
 
+/* Header styling is now handled by styleHome.css universally */
 
-header {
-    background: #333;
-    color: white;
-    padding: 10px;
-    text-align: center;
-    font-size: 16px;
-    height: 50px;
-    line-height: 50px;
-    position: fixed;
-    top: 0;
-    left: 0; /* Ensure header starts at the left edge */
-    width: 100vw; /* Full width of the viewport */
-    z-index: 1000;
-    display: flex;
-    /* justify-content: center;
-    align-items: center; */
-}
-
-/* Adjusted search bar placement */
-.search-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 200px;
-}
-
-.search-bar input {
-    padding: 10px;
-    width: 250px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-}
-
-.search-btn {
-    background-color: #28a745;
-    padding: 10px 15px;
-    border: none;
-    color: white;
-    cursor: pointer;
-    border-radius: 5px;
-}
-
-.search-btn {
-  display: inline-block;
-    background-color: #28a745;
-    padding: 10px 15px;
-    border: none;
-    color: white;
-    cursor: pointer;
-    border-radius: 5px;
-  border: none;
-  font-family: sans-serif;
-  font-size: 16px;
-  cursor: pointer;
-}
+/* Adjusted search bar placement - now handled by styleHome.css */
 
 
-.search-btn:hover {
-    background-color: #218838;
+;
 }
 
 /* Left Block */
