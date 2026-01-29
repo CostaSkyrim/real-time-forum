@@ -413,7 +413,7 @@ header .mod-btn:hover {
     display: none;
     position: fixed;
     left: 0;
-    top: 70px; /* Adjusted for fixed header */
+    top: 200px; /* Adjusted for fixed header */
     width: 39%;
     max-height: calc(100% - 70px);
     background-color: #6d5b5b;
@@ -429,8 +429,8 @@ header .mod-btn:hover {
 /* Button to toggle the sidebar */
 .sidebar-toggle-btn {
     position: fixed;
-    top: 70px; /* Adjusted for fixed header */
-    left: 40px;
+    top: 250px;
+    left: 10px;
     background-color: #4CAF50;
     color: white;
     padding: 10px;
@@ -513,8 +513,8 @@ header .mod-btn:hover {
 
 .filter-group {
     position: fixed;
-    top: 70px; /* Adjusted for fixed header */
-    left: 50px;
+    top: 100px;
+    left: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -522,8 +522,8 @@ header .mod-btn:hover {
 
 .sort-group {
     position: fixed;
-    top: 130px; /* Adjusted for fixed header */
-    left: 50px;
+    top: 170px;
+    left: 10px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -567,7 +567,7 @@ header .mod-btn:hover {
 }
 
 .add-remove-categories {
-    top: 200px; /* Adjusted for fixed header */
+    top: 200px;
 }
 
 /* Responsive adjustments */
