@@ -143,6 +143,10 @@ func GoogleCallbackHandler(w http.ResponseWriter, r *http.Request, db *database.
 				Role:         1,
 				OAuthSub:     userInfo.Sub,
 				Salt:         userSalt,
+				Age:          18,
+				Gender:       3,
+				FirstName:    username,
+				LastName:     "OAuth User",
 			}
 
 			id, err := db.AddOAuthUser(newUser)
@@ -385,6 +389,10 @@ func GithubCallbackHandler(w http.ResponseWriter, r *http.Request, db *database.
 				Role:         1,
 				OAuthSub:     gitSub,
 				Salt:         userSalt,
+				Age:          18,
+				Gender:       3,
+				FirstName:    username,
+				LastName:     "OAuth User",
 			}
 
 			id, err := db.AddOAuthUser(newUser)
