@@ -19,27 +19,33 @@ func NotificationsSeenHandler(writer http.ResponseWriter, request *http.Request,
 	notificationsSeenReq := &notificationsSeenRequest{}
 	err := jsonRequestExtractor(request, notificationsSeenReq)
 	if err != nil {
-		jsonProblemResponder(writer, http.StatusBadRequest, "", "see handler: "+err.Error())
+		fmt.Printf("JSON extraction error: %v\n", err)
+		jsonProblemResponder(writer, http.StatusBadRequest, "", "Invalid request: "+err.Error())
 		return
 	}
+
+	fmt.Printf("Received notification IDs: %v\n", notificationsSeenReq.NotificationIds)
 
 	if len(notificationsSeenReq.NotificationIds) > 0 {
 		tx, err := db.ExportTx()
 		if err != nil {
-			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to start transaction")
+			fmt.Printf("Failed to start transaction: %v\n", err)
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "Database error: failed to start transaction")
 			return
 		}
 		defer tx.Rollback()
 
 		err = db.MarkNotificationsAsSeen(tx, activeUser.ID, notificationsSeenReq.NotificationIds)
 		if err != nil {
-			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to mark notifications as seen")
+			fmt.Printf("MarkNotificationsAsSeen error: %v\n", err)
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "Database error: failed to update notifications")
 			return
 		}
 
 		err = tx.Commit()
 		if err != nil {
-			jsonProblemResponder(writer, http.StatusInternalServerError, "", "failed to commit transaction")
+			fmt.Printf("Failed to commit transaction: %v\n", err)
+			jsonProblemResponder(writer, http.StatusInternalServerError, "", "Database error: failed to save changes")
 			return
 		}
 	}

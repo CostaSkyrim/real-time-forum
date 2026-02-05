@@ -9,7 +9,7 @@ class NotificationWebSocket {
     }
 
     connect() {
-        const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsUrl = `${protocol}//${window.location.host}/ws/notifications`;
 
         console.log('Connecting to Websocket:', wsUrl)

@@ -123,7 +123,11 @@ function setupReactionHandlers(ispost = true) {
     // Listen for clicks on the document (or a closer static parent)
     document.addEventListener('click', function (e) {
 
-        const isLoggedIn = document.getElementById('auth-status').getAttribute('data-logged-in') === 'true';
+        // Check if auth-status element exists before accessing it
+        const authStatusElement = document.getElementById('auth-status');
+        const isLoggedIn = authStatusElement ?
+            authStatusElement.getAttribute('data-logged-in') === 'true' :
+            false;
         
         if (!e.target.matches('.post-vote')){
             return

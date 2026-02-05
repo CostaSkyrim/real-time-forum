@@ -59,7 +59,8 @@ function markNotificationAsSeen(notificationIds) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ notification_ids: notificationIds })
+        body: JSON.stringify({ notification_ids: notificationIds }),
+        credentials: 'include'
     })
     .then(response => response.json())
     .then(data => {
@@ -143,42 +144,63 @@ function setupNotificationBadge() {
 }
 
 function initializePage() {
-    if (typeof initializeNotificationWebSocket === 'function') {
-        initializeNotificationWebSocket();
-    } else {
-        console.warn('WsNotification not loaded yet, loading now...');
-        const script = document.createElement('script');
-        script.src = '/js/WsNotification.js';
-        script.onload = () => {
-            if (typeof initializeNotificationWebSocket === 'function') {
-                initializeNotificationWebSocket();
-                initializePageContent();
-            }
-        };
-        document.head.appendChild(script);
-        return;
-    }
-    
-    initializePageContent();
+    const waitForWebSocket = () => {
+        if (typeof initializeNotificationWebSocket === 'function') {
+            initializeNotificationWebSocket();
+            initializePageContent();
+        } else {
+            setTimeout(waitForWebSocket, 100);
+        }
+    };
+
+    waitForWebSocket();
 }
 
 function initializePageContent() {
-    const notificiationsDataElement = document.getElementById('notifications-data');
-    if (notificiationsDataElement) {
-        try {
-            const notificationsJson = notificiationsDataElement.dataset.json;
-            if (notificationsJson) {
-                const notifications = JSON.parse(notificationsJson);
-                refreshNotifications(notifications);
-            }
-        } catch (error) {
-            console.error("Error parsing notifs json:", error);
-        }
-    }
+    const loadNotifications = () => {
+        const notificationsDataElement = document.getElementById('notifications-data');
+        if (notificationsDataElement) {
+            try {
+                const notificationsJson = notificationsDataElement.dataset.json;
 
+                if (notificationsJson) {
+                    const notifications = JSON.parse(notificationsJson);
+                    if (notifications && notifications.length > 0) {
+                        refreshNotifications(notifications);
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.error("Error parsing notifs json:", error);
+            }
+        }
+
+        fetchNotifs(15, 0)
+            .then(notifications => {
+                refreshNotifications(notifications);
+            })
+            .catch(error => {
+                console.error('Failed to fetch notifs:', error);
+                const container = document.getElementById('notification-container');
+                if (container) {
+                    container.innerHTML = '<p class ="no-notifications">Failed to load notifications. Please refresh.</p>';
+                }
+            });
+    };
+
+    loadNotifications();
     setupNotificationBadge();
     window.addEventListener("scroll", handleScrollNotification);
 }
+
+document.addEventListener("spa-content-loaded", () => {
+    window.stopLoadingNotifications = false;
+    window.nextNotifPage = 1;
+
+    if (typeof initializePage === 'function') {
+        initializePage();
+    }
+});
 
 if (document.readyState === 'loading') {
     document.addEventListener("DOMContentLoaded", initializePage);
@@ -186,4 +208,3 @@ if (document.readyState === 'loading') {
     initializePage();
 }
 
-document.addEventListener("spa-content-loaded", initializePage);
