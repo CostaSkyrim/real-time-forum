@@ -206,9 +206,30 @@ class OnlineUsersWidget {
     // Handle user click
     onUserClick(userId) {
         console.log('User clicked:', userId);
+
+        // Check if current user is logged in
+        const authStatus = document.getElementById('auth-status');
+        const isLoggedIn = authStatus ? authStatus.dataset.loggedIn === "true" : false;
+
+        if (!isLoggedIn) {
+            alert('Please log in to send messages');
+            return;
+        }
+
+        // Find user info
+        const user = this.allUsers.find(u => u.id === userId);
+        if (!user) {
+            console.error('User not found in list');
+            return;
+        }
+
         // Dispatch event for other components to handle
         const event = new CustomEvent('open-user-message', {
-            detail: { userId }
+            detail: {
+                userId: userId,
+                userName: user.user_name,
+                userProfile: user.profile_pic
+            }
         });
         document.dispatchEvent(event);
     }

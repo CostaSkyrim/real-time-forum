@@ -34,6 +34,17 @@
             min-height: 400px;
         }
     </style>
+
+    <script>
+        // User data will be fetched and set after initial page load
+        window.currentUserId = 0;
+        window.currentUserName = '';
+        window.currentUserRole = 0;
+        window.isLoggedIn = false;
+
+        console.log('SPA initialized - waiting for first page load to get user data');
+    </script>
+
 </head>
 
 <body>
@@ -56,6 +67,11 @@
 
     <script src="/js/OnlineUsersWidget.js"></script>
     <script src="/js/router.js"></script>
+
+    <div id="active-user-id" data-value='{{.ActiveUserID}}' style="display: none;"></div>
+    <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
+    <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
+    <div id="auth-status" data-logged-in="{{.IsLoggedIn}}" data-user-id="{{.ActiveUserID}}"></div>
 
     <script>
         // Function to load scripts in order

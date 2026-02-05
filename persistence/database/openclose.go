@@ -75,6 +75,11 @@ func Open(cfg *DBConfig) (db *DataBase, err error) {
 
 	db.StartBanningSystem()
 
+	// Initialize private messages table if it doesn't exist
+	if err := db.initializePrivateMessagesTable(); err != nil {
+		log.Println("Warning: Failed to initialize private_messages table:", err)
+	}
+
 	return db, err
 }
 
@@ -91,6 +96,35 @@ func (db *DataBase) Close() {
 		log.Println("Closing database...")
 		db.conn.Close()
 	}
+}
+
+func (db *DataBase) initializePrivateMessagesTable() error {
+	createTableSQL := `
+	CREATE TABLE IF NOT EXISTS private_messages (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		sender_id INTEGER NOT NULL,
+		receiver_id INTEGER NOT NULL,
+		content TEXT NOT NULL,
+		timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+		is_read BOOLEAN DEFAULT FALSE,
+		FOREIGN KEY (sender_id) REFERENCES User(Id),
+		FOREIGN KEY (receiver_id) REFERENCES User(Id)
+	);
+	
+	CREATE INDEX IF NOT EXISTS idx_private_messages_conversation
+	ON private_messages(sender_id, receiver_id, timestamp);
+	
+	CREATE INDEX IF NOT EXISTS idx_private_messages_unread 
+	ON private_messages(receiver_id, is_read) WHERE is_read = FALSE;
+	`
+	
+	_, err := db.conn.Exec(createTableSQL)
+	if err != nil {
+		return err
+	}
+	
+	log.Println("Private messages table initialized successfully")
+	return nil
 }
 
 func NewDb(config *DBConfig) *DataBase {

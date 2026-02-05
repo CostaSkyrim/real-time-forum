@@ -952,14 +952,14 @@ const (
 		pm.content,
 		pm.timestamp,
 		pm.is_read,
-		sender.user_name as sender_name,
-		receiver.user_name as receiver_name
+		sender.UserName as sender_name,
+		receiver.UserName as receiver_name
 	FROM private_messages pm
 	JOIN User sender ON pm.sender_id = sender.Id
 	JOIN User receiver ON pm.receiver_id = receiver.Id
 	WHERE (pm.sender_id = ? AND pm.receiver_id = ?)
 		OR (pm.sender_id = ? AND pm.receiver_id = ?)
-	ORDER BY pm.timestamp DESC
+	ORDER BY pm.timestamp ASC
 	LIMIT ? OFFSET ?`
 
 	GET_CONVERSATION_LIST = `
@@ -968,7 +968,7 @@ const (
 			WHEN pm.sender_id = ? THEN pm.receiver_id
 			ELSE pm.sender_id
 		END as other_user_id,
-		u.user_name,
+		u.UserName,
 		pm.content,
 		SUM(CASE WHEN pm.receiver_id = ? AND pm.is_read = FALSE THEN 1 ELSE 0 END) as unread_count,
 		MAX(pm.timestamp) as last_message_time

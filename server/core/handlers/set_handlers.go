@@ -79,6 +79,12 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 		makeEndpoint("/image/", 40, 20, GUEST, serveImageAPI, ALLOWBANNED),
 		makeEndpoint("/useractivity/", 40, 20, GUEST, userActivityAPI, ALLOWBANNED),
 		makeEndpoint("/api/users/online", 40, 20, GUEST, GetOnlineUsersHandler, ALLOWBANNED),
+		
+		// Messaging APIs
+		makeEndpoint("/api/messages/send", 20, 20, USER, SendMessageHandler, BLOCKBANNED),
+		makeEndpoint("/api/messages/conversation/", 30, 20, USER, GetConversationHandler, ALLOWBANNED),
+		makeEndpoint("/api/messages/conversations", 20, 20, USER, GetConversationListHandler, ALLOWBANNED),
+		makeEndpoint("/api/messages/unread", 20, 20, USER, GetUnreadMessagesHandler, ALLOWBANNED),
 
 		// ========== PAGE HANDLERS ==========
 		// Basic pages
@@ -153,6 +159,9 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 		// Notifications
 		makeEndpoint("/ws/notifications", 10, 20, USER, NotificationWebSocketHandler, ALLOWBANNED),
 		makeEndpoint("/notificationseen", 10, 20, USER, NotificationsSeenHandler, ALLOWBANNED),
+
+		// Messaging
+		makeEndpoint("/ws/messages", 10, 20, USER, MessageWebSocketHandler, ALLOWBANNED),
 
 		// Mod actions
 		makeEndpoint("/banuser", 100, 20, MOD, BanUserHandler, BLOCKBANNED),

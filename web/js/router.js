@@ -124,26 +124,104 @@ class SPARouter {
         const authStatus = doc.getElementById('auth-status');
         const activeUserRole = doc.getElementById('active-user-role');
         const activeUserName = doc.getElementById('active-user-name');
+        const activeUserId = doc.getElementById('active-user-id');
 
         if (authStatus) {
-            document.getElementById('auth-status').setAttribute('data-logged-in',
-                authStatus.getAttribute('data-logged-in'));
+            const existingAuthStatus = document.getElementById('auth-status');
+            if (existingAuthStatus) {
+                existingAuthStatus.setAttribute('data-logged-in',
+                    authStatus.getAttribute('data-logged-in'));
+
+                // Also update data-user-id if it exists
+                const userId = authStatus.getAttribute('data-user-id');
+                if (userId) {
+                    existingAuthStatus.setAttribute('data-user-id', userId);
+                }
+            } else {
+                // Create it if it doesn't exist
+                const newAuthStatus = document.createElement('div');
+                newAuthStatus.id = 'auth-status';
+                newAuthStatus.style.display = 'none';
+                newAuthStatus.setAttribute('data-logged-in',
+                    authStatus.getAttribute('data-logged-in'));
+                newAuthStatus.setAttribute('data-user-id',
+                    authStatus.getAttribute('data-user-id') || '0');
+                document.body.appendChild(newAuthStatus);
+            }
         }
 
         if (activeUserRole) {
-            document.getElementById('active-user-role').setAttribute('data-value',
-                activeUserRole.getAttribute('data-value'));
+            const existing = document.getElementById('active-user-role');
+            if (existing) {
+                existing.setAttribute('data-value',
+                    activeUserRole.getAttribute('data-value'));
+            }
         }
 
         if (activeUserName) {
-            document.getElementById('active-user-name').setAttribute('data-value',
-                activeUserName.getAttribute('data-value'));
+            const existing = document.getElementById('active-user-name');
+            if (existing) {
+                existing.setAttribute('data-value',
+                    activeUserName.getAttribute('data-value'));
+            }
         }
+
+        // Update active-user-id element
+        if (activeUserId) {
+            const existing = document.getElementById('active-user-id');
+            if (existing) {
+                existing.setAttribute('data-value',
+                    activeUserId.getAttribute('data-value'));
+            } else {
+                // Create it if it doesn't exist
+                const newElem = document.createElement('div');
+                newElem.id = 'active-user-id';
+                newElem.style.display = 'none';
+                newElem.setAttribute('data-value', activeUserId.getAttribute('data-value'));
+                document.body.appendChild(newElem);
+            }
+        }
+
+        this.updateWindowUserGlobals(doc);
+    }
+
+    updateWindowUserGlobals(doc) {
+        const authStatus = doc.getElementById('auth-status');
+        const activeUserId = doc.getElementById('active-user-id');
+        const activeUserName = doc.getElementById('active-user-name');
+        const activeUserRole = doc.getElementById('active-user-role');
+
+        if (authStatus) {
+            const isLoggedIn = authStatus.getAttribute('data-logged-in') === 'true';
+            window.isLoggedIn = isLoggedIn;
+
+            const userId = authStatus.getAttribute('data-user-id') ||
+                (activeUserId ? activeUserId.getAttribute('data-value') : '0');
+            window.currentUserId = parseInt(userId) || 0;
+        }
+
+        if (activeUserName) {
+            window.currentUserName = activeUserName.getAttribute('data-value') || '';
+        }
+
+        if (activeUserRole) {
+            window.currentUserRole = parseInt(activeUserRole.getAttribute('data-value')) || 0;
+        }
+
+        console.log('Updated window user globals:', {
+            currentUserId: window.currentUserId,
+            currentUserName: window.currentUserName,
+            currentUserRole: window.currentUserRole,
+            isLoggedIn: window.isLoggedIn
+        });
     }
 
     reinitializePage() {
         // Dispatch event for scripts to reinitialize
         document.dispatchEvent(new CustomEvent('spa-content-loaded'));
+
+        // Update window globals based on current DOM
+        this.updateWindowUserGlobals(document);
 
         // Re-run your existing initialization functions
         if (window.hookAllButtons) {
