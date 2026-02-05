@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"forum/server/core/config"
 	"html/template"
 	"io"
 	"net/http"
 	"path"
 	"strings"
+
+	"forum/server/core/config"
 )
 
 type GenericResponse struct {
@@ -42,7 +43,6 @@ func jsonProblemResponder(writer http.ResponseWriter, statusCode int, userMessag
 	}
 	writer.WriteHeader(statusCode)
 	return json.NewEncoder(writer).Encode(response)
-
 }
 
 // responds with a standardized success json package and adds the data to it, you can add an optional message if you want a green popup to appear
@@ -59,8 +59,10 @@ func jsonOkResponder(writer http.ResponseWriter, data any, optionalMessages ...s
 
 // gets the data struct from the request
 func jsonRequestExtractor[T any](request *http.Request, requestFormat *T) error {
-	if request.Header.Get("Content-Type") != "application/json" {
-		return errors.New("jsonRequestExtractor: Incorrect content type header")
+	contentType := request.Header.Get("Content-Type")
+
+	if !strings.Contains(contentType, "application/json") {
+		return errors.New("jsonRequestExtractor: Incorrect content type header: " + contentType)
 	}
 
 	// 2. Read and CLONE the body upfront
@@ -83,7 +85,7 @@ func jsonRequestExtractor[T any](request *http.Request, requestFormat *T) error 
 
 type ErrorDataT struct {
 	GenericResponse
-	//all pages
+	// all pages
 	IsLoggedIn       bool
 	ActiveUsername   string
 	ActiveProfilePic *string
