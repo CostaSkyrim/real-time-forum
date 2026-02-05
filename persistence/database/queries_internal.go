@@ -31,8 +31,6 @@ const (
 
 // COMMON -----------------------------
 
-const ()
-
 // USER ------------------------------
 
 const (
@@ -193,7 +191,7 @@ const (
     FROM Post
     WHERE Removed = 0 AND Deleted = 0`
 
-	//added scrubbing of body if
+	// added scrubbing of body if
 	GENERIC_POST_SEARCH = `
     SELECT 
     p.Id, 
@@ -258,7 +256,7 @@ const (
     LIMIT ? OFFSET ?
 `
 
-	//HERE
+	// HERE
 	GET_POST_BY_ID = `
     SELECT 
         p.Id,
@@ -860,6 +858,66 @@ const (
 	WHERE FileName = (
 	    SELECT %s FROM %s WHERE Id = ?
     )`
+)
+
+// USER PRESENCE
+
+const (
+	MARK_USER_ONLINE = `
+    UPDATE User
+    SET last_seen = ?, is_online = TRUE
+    WHERE id = ?`
+
+	MARK_USER_OFFLINE = `
+    UPDATE User
+    SET last_seen = ?, is_online = FALSE
+    WHERE id = ?`
+
+	GET_USER_PRESENCE = `
+    SELECT id, user_name, profile_pic, is_online, last_seen
+    FROM User
+    WHERE id = ? AND removed = 0 AND deleted = 0`
+
+	GET_ONLINE_USERS = `
+    SELECT id, user_name, profile_pic, is_online, last_seen
+    FROM User
+    WHERE is_online = TRUE AND removed = 0 AND deleted = 0
+    ORDER BY user_name ASC`
+
+	GET_ALL_USERS_WITH_PRESENCE = `
+    SELECT id, user_name, profile_pic, is_online, last_seen
+    FROM User
+    WHERE removed = 0 AND deleted  = 0
+    ORDER BY user_name ASC`
+
+	UPDATE_USER_LAST_SEEN = `
+    UPDATE User
+    SET last_seen = ?
+    WHERE id = ?`
+)
+
+// USER SESSION
+
+const (
+	CREATE_USER_SESSION = `
+    INSERT INTO UserSessions (user_id, session_token, expires_at)
+    VALUES (?, ?, ?)`
+
+	UPDATE_SESSION_ACTIVITY = `
+    UPDATE UserSessions
+    SET last_activity = ?
+    WHERE user_id = ? AND session_token = ?`
+
+	END_USER_SESSION = `
+    UPDATE UserSessions
+    SET logout_time = ?
+    WHERE user_id = ? AND session_token = ? AND logout_time IS NULL`
+
+	GET_ACTIVE_SESSIONS = `
+    SELECT user_id, session_token, last_activity
+    FROM UserSessions
+    WHERE user_id = ? AND logout_time IS NULL
+    ORDER BY last_activity DESC`
 )
 
 // MESSAGES --------------------------------------------------------------
