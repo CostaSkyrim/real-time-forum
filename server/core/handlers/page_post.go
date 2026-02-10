@@ -98,6 +98,7 @@ func PostPageHandler(writer http.ResponseWriter, request *http.Request, db *data
 	data := PostDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

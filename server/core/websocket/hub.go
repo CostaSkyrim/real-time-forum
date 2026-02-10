@@ -447,11 +447,21 @@ func (c *Client) ReadPump() {
 func (c *Client) handleGetConversation(msg Message) {
 	payload, ok := msg.Payload.(map[string]any)
 	if !ok {
+		log.Printf("Invalid payload type in get_conversation for user %d", c.UserID)
 		return
 	}
 
-	otherUserID, ok := payload["user_id"].(float64)
+	// Extract user_id
+	userIDVal, ok := payload["user_id"]
 	if !ok {
+		log.Printf("Missing user_id in get_conversation payload for user %d", c.UserID)
+		return
+	}
+
+	// Try to convert to float64 (JSON numbers are float64)
+	otherUserID, ok := userIDVal.(float64)
+	if !ok {
+		log.Printf("Invalid user_id type in get_conversation: %T (value: %v) for user %d", userIDVal, userIDVal, c.UserID)
 		return
 	}
 

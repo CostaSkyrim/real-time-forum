@@ -959,7 +959,7 @@ const (
 	JOIN User receiver ON pm.receiver_id = receiver.Id
 	WHERE (pm.sender_id = ? AND pm.receiver_id = ?)
 		OR (pm.sender_id = ? AND pm.receiver_id = ?)
-	ORDER BY pm.timestamp ASC
+	ORDER BY pm.timestamp DESC
 	LIMIT ? OFFSET ?`
 
 	GET_CONVERSATION_LIST = `

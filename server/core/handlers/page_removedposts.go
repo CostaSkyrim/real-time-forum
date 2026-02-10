@@ -86,6 +86,7 @@ func RemovedPostsPageHandler(writer http.ResponseWriter, request *http.Request, 
 	data := removedPageDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

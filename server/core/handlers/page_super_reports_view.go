@@ -90,6 +90,7 @@ func SuperReportsViewPageHandler(writer http.ResponseWriter, request *http.Reque
 	data := superReportsViewDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

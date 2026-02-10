@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"encoding/json"
-	"fmt"
 	"forum/persistence/database"
 	"forum/server/core/config"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -58,7 +58,7 @@ func SendMessageHandler(w http.ResponseWriter, r *http.Request, db *database.Dat
 	// Save the message
 	messageID, err := db.SavePrivateMessage(nil, activeUser.ID, req.ReceiverID, req.Content)
 	if err != nil {
-		fmt.Printf("Failed to save message: %v\n", err)
+		log.Printf("Failed to save message: %v\n", err)
 		jsonProblemResponder(w, http.StatusInternalServerError, "", "failed to save message")
 		return
 	}
@@ -90,6 +90,7 @@ func GetConversationHandler(w http.ResponseWriter, r *http.Request, db *database
 	// Format: /api/messages/conversation/{userId}
 	pathParts := strings.Split(r.URL.Path, "/")
 	if len(pathParts) < 5 {
+		log.Printf("Invalid path format: %s, parts: %v", r.URL.Path, pathParts)
 		jsonProblemResponder(w, http.StatusBadRequest, "", "invalid path format")
 		return
 	}
@@ -97,6 +98,7 @@ func GetConversationHandler(w http.ResponseWriter, r *http.Request, db *database
 	userIDStr := pathParts[4]
 	userID, err := strconv.ParseInt(userIDStr, 10, 64)
 	if err != nil {
+		log.Printf("Failed to parse user ID from path: %s, error: %v", userIDStr, err)
 		jsonProblemResponder(w, http.StatusBadRequest, "", "invalid user id")
 		return
 	}
@@ -120,10 +122,13 @@ func GetConversationHandler(w http.ResponseWriter, r *http.Request, db *database
 	// Get conversation
 	messages, err := db.GetConversation(activeUser.ID, userID, limit, offset)
 	if err != nil {
-		fmt.Printf("Failed to get conversation: %v\n", err)
+		log.Printf("Failed to get conversation: %v\n", err)
+		log.Printf("GetConversation params: activeUser.ID=%d, userID=%d, limit=%d, offset=%d\n", activeUser.ID, userID, limit, offset)
 		jsonProblemResponder(w, http.StatusInternalServerError, "", "failed to get conversation")
 		return
 	}
+
+	log.Printf("GetConversationHandler: Got %d messages for users %d and %d\n", len(messages), activeUser.ID, userID)
 
 	if messages == nil {
 		messages = make([]map[string]any, 0)
@@ -180,7 +185,7 @@ func GetConversationListHandler(w http.ResponseWriter, r *http.Request, db *data
 	// Get conversation list
 	conversations, err := db.GetConversationList(activeUser.ID, limit, offset)
 	if err != nil {
-		fmt.Printf("Failed to get conversation list: %v\n", err)
+		log.Printf("Failed to get conversation list: %v\n", err)
 		jsonProblemResponder(w, http.StatusInternalServerError, "", "failed to get conversation list")
 		return
 	}
@@ -212,7 +217,7 @@ func GetUnreadMessagesHandler(w http.ResponseWriter, r *http.Request, db *databa
 	// Get unread messages
 	messages, err := db.GetUnreadMessages(activeUser.ID)
 	if err != nil {
-		fmt.Printf("Failed to get unread messages: %v\n", err)
+		log.Printf("Failed to get unread messages: %v\n", err)
 		jsonProblemResponder(w, http.StatusInternalServerError, "", "failed to get unread messages")
 		return
 	}

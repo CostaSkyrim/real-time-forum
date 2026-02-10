@@ -71,6 +71,7 @@ func ProfilePageHandler(writer http.ResponseWriter, request *http.Request, db *d
 	data := ProfileDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:       activeUserIsLoggedIn,
+			ActiveUser:       activeUser,
 			ActiveUsername:   activeUser.UserName,
 			ActiveProfilePic: activeUser.ProfilePic,
 			ActiveUserRole:   activeUser.Role,

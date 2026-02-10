@@ -16,6 +16,7 @@ import (
 
 type GenericResponse struct {
 	IsLoggedIn        bool
+	ActiveUser        *config.User
 	ActiveUsername    string
 	ActiveProfilePic  *string
 	NotificationAlert bool

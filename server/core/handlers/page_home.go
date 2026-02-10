@@ -108,6 +108,7 @@ func HomePageHandler(writer http.ResponseWriter, request *http.Request, db *data
 	data := HomeDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

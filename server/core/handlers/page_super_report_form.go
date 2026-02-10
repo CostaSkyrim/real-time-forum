@@ -117,6 +117,7 @@ func SuperReportPageFormHandler(writer http.ResponseWriter, request *http.Reques
 	data := SuperReportFormDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

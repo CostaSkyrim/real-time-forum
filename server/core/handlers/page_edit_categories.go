@@ -42,6 +42,7 @@ func EditCategoriesPageHandler(writer http.ResponseWriter, request *http.Request
 	data := EditCategoriesDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

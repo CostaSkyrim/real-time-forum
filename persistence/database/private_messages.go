@@ -3,11 +3,14 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
 func (db *DataBase) SavePrivateMessage(tx *sql.Tx, senderID, receiverID int64, content string) (int64, error) {
 	errorMsg := "save private message: %w"
+
+	log.Printf("SavePrivateMessage: sender=%d, receiver=%d, content='%s'", senderID, receiverID, content)
 
 	ctx, cancel, exor := db.newCtxTx(tx)
 	defer cancel()
@@ -23,14 +26,17 @@ func (db *DataBase) SavePrivateMessage(tx *sql.Tx, senderID, receiverID int64, c
 	)
 
 	if err != nil {
+		log.Printf("SavePrivateMessage error: %v", err)
 		return 0, fmt.Errorf(errorMsg, err)
 	}
 
 	messageID, err := result.LastInsertId()
 	if err != nil {
+		log.Printf("SavePrivateMessage LastInsertId error: %v", err)
 		return 0, fmt.Errorf(errorMsg, err)
 	}
 
+	log.Printf("SavePrivateMessage success: messageID=%d", messageID)
 	return messageID, nil
 }
 
@@ -109,13 +115,14 @@ func (db *DataBase) GetConversation(user1ID, user2ID int64, limit, offset int) (
 		GET_CONVERSATION,
 		user1ID,
 		user2ID,
-		user1ID,
 		user2ID,
+		user1ID,
 		limit,
 		offset,
 	)
 
 	if err != nil {
+		log.Printf("GetConversation query error: %v", err)
 		return nil, fmt.Errorf(errorMsg, err)
 	}
 	defer rows.Close()
@@ -138,6 +145,7 @@ func (db *DataBase) GetConversation(user1ID, user2ID int64, limit, offset int) (
 			&receiverName,
 		)
 		if err != nil {
+			log.Printf("GetConversation scan error: %v", err)
 			continue
 		}
 
@@ -155,8 +163,11 @@ func (db *DataBase) GetConversation(user1ID, user2ID int64, limit, offset int) (
 	}
 
 	if err = rows.Err(); err != nil {
+		log.Printf("GetConversation rows error: %v", err)
 		return nil, fmt.Errorf(errorMsg, err)
 	}
+
+	log.Printf("GetConversation returning %d messages", len(messages))
 
 	return messages, nil
 }

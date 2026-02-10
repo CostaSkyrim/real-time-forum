@@ -192,10 +192,13 @@ func (c *MessageClient) ReadPump() {
 
 		// Handle different message types
 		switch msg.Type {
+		case "auth":
+			// Authentication message - user_id is already set from session
+			log.Printf("Auth message received for user %d", c.UserID)
 		case "message":
 			c.handleNewMessage(msg)
 		default:
-			log.Printf("Unknown message type: %s", msg.Type)
+			log.Printf("Unknown message type: %s, payload: %+v", msg.Type, msg.Payload)
 		}
 	}
 }

@@ -25,6 +25,9 @@
 <!-- Store JSON in data attributes (hidden divs) -->
 
 <body>
+        <script>
+            window.currentUserId = {{ .ActiveUser.ID }};
+        </script>
     <!-- loaded through script -->
     <div id="header-container"></div>
 

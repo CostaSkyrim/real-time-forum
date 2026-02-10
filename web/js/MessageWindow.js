@@ -2,16 +2,24 @@ console.log('MessageWindow.js script loaded');
 
 class MessageWindow {
     constructor(userId, userName) {
-        this.userId = userId;
+        this.userId = parseInt(userId, 10);
         this.userName = userName;
-        this.windowId = `msg-window-${userId}`;
+        this.windowId = `msg-window-${this.userId}`;
         this.container = null;
         this.messageInput = null;
         this.messagesList = null;
         this.messages = [];
         this.isLoading = false;
+        this.isLoadingMore = false;
         this.ws = null;
         this.wsConnected = false;
+
+        // Pagination properties
+        this.messagesOffset = 0;
+        this.messagesPerPage = 10;
+        this.hasMoreMessages = true;
+        this.scrollDebounceTimer = null;
+        this.scrollDebounceDelay = 300; // ms
     }
 
     // Create and inject the message window into the DOM
@@ -51,6 +59,7 @@ class MessageWindow {
         document.body.appendChild(container.firstElementChild);
 
         this.container = document.getElementById(this.windowId);
+        this.messagesBody = this.container.querySelector('.message-window-body');
         this.messagesList = this.container.querySelector('.message-list');
         this.messageInput = this.container.querySelector('.message-input');
 
@@ -96,34 +105,171 @@ class MessageWindow {
                 this.sendMessage();
             }
         });
+
+        // Scroll event for loading more messages - attach to the scrollable container
+        this.messagesBody.addEventListener('scroll', () => this.handleScroll());
+    }
+
+    // Handle scroll event with debouncing
+    handleScroll() {
+        // Clear the previous timer
+        if (this.scrollDebounceTimer) {
+            clearTimeout(this.scrollDebounceTimer);
+        }
+
+        // Set a new timer for debouncing
+        this.scrollDebounceTimer = setTimeout(() => {
+            // Check if user scrolled to top
+            if (this.messagesBody.scrollTop === 0 && this.hasMoreMessages && !this.isLoadingMore) {
+                console.log('Scrolled to top! Loading more messages...');
+                this.loadMoreMessages();
+            }
+        }, this.scrollDebounceDelay);
+    }
+
+    // Pagination
+    async loadMoreMessages() {
+        if (this.isLoadingMore || !this.hasMoreMessages) return;
+
+        this.isLoadingMore = true;
+        console.log(`Loading more messages: offset=${this.messagesOffset}, limit=${this.messagesPerPage}`);
+
+        try {
+            const response = await fetch(
+                `/api/messages/conversation/${this.userId}?limit=${this.messagesPerPage}&offset=${this.messagesOffset}`
+            );
+
+            if (!response.ok) {
+                console.error('Failed to load more messages');
+                this.isLoadingMore = false;
+                return;
+            }
+
+            const data = await response.json();
+            const currentUserId = this.getCurrentUserId();
+
+            // Process the new messages
+            const newMessages = (data.messages || []).map(msg => ({
+                ...msg,
+                isSent: msg.sender_id === currentUserId
+            }));
+
+            if (newMessages.length === 0) {
+                // No more messages to load
+                this.hasMoreMessages = false;
+                this.isLoadingMore = false;
+                return;
+            }
+
+            // Check if we got fewer messages than requested
+            if (newMessages.length < this.messagesPerPage) {
+                this.hasMoreMessages = false;
+            }
+
+            // Store the scroll position before adding messages
+            const scrollHeightBefore = this.messagesBody.scrollHeight;
+
+            // Prepend new messages to the beginning
+            this.messages = newMessages.sort((a, b) =>
+                new Date(a.timestamp) - new Date(b.timestamp)
+            ).concat(this.messages);
+
+            // Increment offset for next load
+            this.messagesOffset += this.messagesPerPage;
+
+            // Re-render messages
+            this.renderMessages();
+
+            // Restore scroll position to account for new messages added at top
+            const scrollHeightAfter = this.messagesBody.scrollHeight;
+            const scrollDifference = scrollHeightAfter - scrollHeightBefore;
+            this.messagesBody.scrollTop = scrollDifference;
+
+            console.log(`Loaded ${newMessages.length} more messages. Total messages: ${this.messages.length}`);
+        } catch (error) {
+            console.error('Error loading more messages:', error);
+        } finally {
+            this.isLoadingMore = false;
+        }
     }
 
     // Load conversation history
     async loadConversation() {
         this.isLoading = true;
+        this.messagesOffset = 0;
+        this.hasMoreMessages = true;
+
+        // Show loading indicator
+        if (this.messagesList) {
+            this.messagesList.innerHTML = '<div class="loading-messages">Loading messages...</div>';
+        }
+
         try {
-            const response = await fetch(`/api/messages/conversation/${this.userId}?limit=50&offset=0`);
+            const url = `/api/messages/conversation/${this.userId}?limit=${this.messagesPerPage}&offset=0`;
+            console.log('Fetching conversation from:', url);
+
+            // Load initial batch of 10 messages
+            const response = await fetch(url);
+
+            console.log('Response status:', response.status, response.ok);
+
             if (!response.ok) {
-                console.error('Failed to load conversation');
+                console.error('Failed to load conversation. Status:', response.status);
+                this.messagesList.innerHTML = `<div class="error-messages">Failed to load messages. Status: ${response.status}</div>`;
                 this.isLoading = false;
                 return;
             }
 
             const data = await response.json();
-            console.log('Loaded messages:', data);
-            this.messages = (data.messages || []).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+            console.log('Loaded initial messages. Full Response:', JSON.stringify(data, null, 2));
+            console.log('Messages array:', data.messages);
+            console.log('API response keys:', Object.keys(data));
+
+            // Get current user ID
+            const currentUserId = this.getCurrentUserId();
+            console.log('Current user ID:', currentUserId);
+
+            if (!currentUserId) {
+                console.warn('Could not determine current user ID');
+            }
+
+            // Process messages and set isSent property based on sender_id
+            const initialMessages = (data.messages || []).map(msg => {
+                console.log('Processing message:', msg);
+                return {
+                    ...msg,
+                    isSent: msg.sender_id === currentUserId  // Message is 'sent' if current user is the sender
+                };
+            }).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            console.log('Initial messages count:', initialMessages.length);
+            this.messages = initialMessages;
+
+            // Check if there are more messages
+            if (initialMessages.length < this.messagesPerPage) {
+                this.hasMoreMessages = false;
+            }
+
+            // Set offset for next load
+            this.messagesOffset = this.messagesPerPage;
+
+            console.log('Rendering messages. Total:', this.messages.length);
             this.renderMessages();
             this.scrollToBottom();
         } catch (error) {
             console.error('Error loading conversation:', error);
+            console.error('Error stack:', error.stack);
+            if (this.messagesList) {
+                this.messagesList.innerHTML = '<div class="error-messages">Error loading messages: ' + error.message + '</div>';
+            }
         } finally {
             this.isLoading = false;
         }
-
     }
 
     // Render messages in the message list
     renderMessages() {
+        console.log('renderMessages called. Message count:', this.messages.length);
         this.messagesList.innerHTML = '';
 
         if (this.messages.length === 0) {
@@ -131,15 +277,20 @@ class MessageWindow {
             return;
         }
 
-        this.messages.forEach(msg => {
+        this.messages.forEach((msg, index) => {
+            console.log(`Rendering message ${index}:`, msg);
             const messageElement = document.createElement('div');
             messageElement.className = `message ${msg.isSent ? 'sent' : 'received'}`;
+
+            const timestamp = msg.timestamp ? this.formatTime(msg.timestamp) : 'unknown';
             messageElement.innerHTML = `
                 <div class="message-content">${this.escapeHtml(msg.content)}</div>
-                <div class="message-time">${this.formatTime(msg.timestamp)}</div>
+                <div class="message-time">${timestamp}</div>
             `;
             this.messagesList.appendChild(messageElement);
         });
+
+        console.log('Finished rendering', this.messages.length, 'messages');
     }
 
 
@@ -173,6 +324,9 @@ class MessageWindow {
         }
 
         try {
+            // Get current user ID
+            const currentUserId = this.getCurrentUserId();
+
             // If WebSocket is connected, send via WebSocket
             if (this.wsConnected && this.ws) {
                 const msgData = {
@@ -183,6 +337,16 @@ class MessageWindow {
                         content: messageText,
                     }
                 };
+
+                // Immediately add message to display
+                this.messages.push({
+                    content: messageText,
+                    timestamp: new Date().toISOString(),
+                    isSent: true,
+                    sender_id: currentUserId,
+                    receiver_id: this.userId,
+                });
+
                 this.ws.send(JSON.stringify(msgData));
             } else {
                 // Fallback to HTTP POST if WebSocket not available
@@ -208,6 +372,8 @@ class MessageWindow {
                     timestamp: new Date().toISOString(),
                     isSent: true,
                     id: data.id,
+                    sender_id: currentUserId,
+                    receiver_id: this.userId,
                 });
             }
 
@@ -259,13 +425,14 @@ class MessageWindow {
                     if (msg.type === 'message') {
                         // Incoming message from other user
                         const payload = msg.payload;
+                        const currentUserId = this.getCurrentUserId();
 
                         // Only add if it's for this conversation
-                        if (payload.sender_id === this.userId || payload.receiver_id === this.userId) {
+                        if (payload.sender_id === currentUserId || payload.receiver_id === currentUserId) {
                             this.messages.push({
                                 content: payload.content,
                                 timestamp: payload.timestamp,
-                                isSent: payload.sender_id !== this.userId,
+                                isSent: payload.sender_id === currentUserId,  // True if current user sent it
                                 id: payload.id,
                             });
                             this.renderMessages();
@@ -375,7 +542,7 @@ class MessageWindow {
     // Scroll to bottom of message list
     scrollToBottom() {
         setTimeout(() => {
-            this.messagesList.scrollTop = this.messagesList.scrollHeight;
+            this.messagesBody.scrollTop = this.messagesBody.scrollHeight;
         }, 0);
     }
 
@@ -408,9 +575,10 @@ const openMessageWindows = {};
 
 // Function to open or focus a message window
 function openMessageWindow(userId, userName) {
-    const windowId = `msg-window-${userId}`;
+    const intUserId = parseInt(userId, 10);
+    const windowId = `msg-window-${intUserId}`;
 
-    if (openMessageWindows[userId]) {
+    if (openMessageWindows[intUserId]) {
         console.log(`Focusing existing message window for ${userName}`);
         // Window already open, just focus it
         const existingWindow = document.getElementById(windowId);
@@ -421,9 +589,9 @@ function openMessageWindow(userId, userName) {
     }
 
     console.log(`Opening new message window for ${userName}`);
-    const msgWindow = new MessageWindow(userId, userName);
+    const msgWindow = new MessageWindow(intUserId, userName);
     msgWindow.create();
-    openMessageWindows[userId] = msgWindow;
+    openMessageWindows[intUserId] = msgWindow;
 
     // Set close callback
     const closeBtn = document.querySelector(`#${windowId} .message-window-close`);

@@ -73,6 +73,7 @@ func ReportedCommentsPageHandler(writer http.ResponseWriter, request *http.Reque
 	data := reportedCommentsPageDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

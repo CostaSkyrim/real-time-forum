@@ -23,6 +23,9 @@
 </head>
 
 <body style="padding-top: 60px;">
+    <script>
+        window.currentUserId = {{ .ActiveUser.ID }};
+    </script>
 
     <!-- Store the IsLoggedIn value in a hidden element or data attribute -->
     <div id="auth-status" data-logged-in="{{ .IsLoggedIn }}"></div>

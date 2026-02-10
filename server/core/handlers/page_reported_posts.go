@@ -86,6 +86,7 @@ func ReportedPostsPageHandler(writer http.ResponseWriter, request *http.Request,
 	data := ReportedPageDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,

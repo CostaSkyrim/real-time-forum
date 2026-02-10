@@ -73,6 +73,7 @@ func RemovedCommentsPageHandler(writer http.ResponseWriter, request *http.Reques
 	data := removedCommentsPageDataT{
 		GenericResponse: GenericResponse{
 			IsLoggedIn:        activeUserIsLoggedIn,
+			ActiveUser:        activeUser,
 			ActiveUsername:    activeUser.UserName,
 			ActiveProfilePic:  activeUser.ProfilePic,
 			NotificationAlert: hasUnseen,
