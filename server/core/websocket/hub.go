@@ -1,8 +1,10 @@
 package websocket
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -38,12 +40,15 @@ type Client struct {
 
 type Hub struct {
 	clients        map[int64]*Client
+	onlineUsers    map[int64]time.Time
 	register       chan *Client
 	unregister     chan *Client
 	broadcast      chan Message
 	privateMessage chan Message
 	mutex          sync.RWMutex
 	db             *database.DataBase
+	cleanupTicker  *time.Ticker
+	messageRepo    *MessageRepository
 }
 
 var Upgrader = websocket.Upgrader{
@@ -55,13 +60,110 @@ var Upgrader = websocket.Upgrader{
 }
 
 func NewHub(db *database.DataBase) *Hub {
-	return &Hub{
+	hub := &Hub{
 		clients:        make(map[int64]*Client),
+		onlineUsers:    make(map[int64]time.Time),
 		register:       make(chan *Client),
 		unregister:     make(chan *Client),
 		broadcast:      make(chan Message),
 		privateMessage: make(chan Message),
 		db:             db,
+		cleanupTicker:  time.NewTicker(30 * time.Second),
+		messageRepo:    NewMessageRepository(db),
+	}
+
+	go hub.startCleanupRoutine()
+
+	return hub
+}
+
+func (h *Hub) startCleanupRoutine() {
+	for range h.cleanupTicker.C {
+		h.cleanupStaleConnections()
+	}
+}
+
+func (h *Hub) cleanupStaleConnections() {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	threshold := time.Now().Add(-2 * time.Minute)
+
+	for userID, lastHeartbeat := range h.onlineUsers {
+		if lastHeartbeat.Before(threshold) {
+			log.Printf("User %d timed out, marking offline", userID)
+
+			go h.markUserOfflineInDB(userID)
+
+			delete(h.onlineUsers, userID)
+
+			h.broadcastPresenceChange(userID, false)
+
+			if client, ok := h.clients[userID]; ok {
+				client.Conn.Close()
+				delete(h.clients, userID)
+			}
+		}
+	}
+}
+
+func (h *Hub) markUserOfflineInDB(userID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for user %d offline: %v", userID, err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = h.db.MarkUserOffline(tx, userID)
+	if err != nil {
+		log.Printf("Failed to mark user %d as offline: %v", userID, err)
+		return
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		log.Printf("Failed to commit transaction for user %d offline: %v", userID, err)
+	}
+}
+
+func (h *Hub) markUserOnlineInDB(userID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for user %d online: %v", userID, err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = h.db.MarkUserOnline(tx, userID)
+	if err != nil {
+		log.Printf("Failed to mark user %d as online: %v", userID, err)
+		return
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		log.Printf("Failed t commit transaction for user %d online: %v", userID, err)
+	}
+}
+
+func (h *Hub) updateUserLastSeen(userID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for user %d last seen: %v", userID, err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = h.db.UpdateUserLastSeen(tx, userID)
+	if err != nil {
+		log.Printf("Failed to update user %d last seen: %v", userID, err)
+		return
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		log.Printf("Failed to commit transaction for user %d last seen: %v", userID, err)
 	}
 }
 
@@ -78,55 +180,32 @@ func (h *Hub) BroadcastMessage(message Message) {
 }
 
 func (h *Hub) Run() {
-	messageRepo := NewMessageRepository(h.db)
-
 	for {
 		select {
 		case client := <-h.register:
-			h.mutex.Lock()
-			h.clients[client.UserID] = client
-			h.mutex.Unlock()
-			log.Printf("Client registered: %d", client.UserID)
-
-			// Send unread messages and conversation list when user connects
-			go h.handleUserRegistration(client.UserID, messageRepo)
+			h.handleClientRegistration(client)
 
 		case client := <-h.unregister:
-			h.mutex.Lock()
-			if _, ok := h.clients[client.UserID]; ok {
-				delete(h.clients, client.UserID)
-				close(client.Send)
-			}
-			h.mutex.Unlock()
-			log.Printf("Client unregistered: %d", client.UserID)
+			h.handleClientUnregistration(client)
 
 		case message := <-h.broadcast:
-			h.mutex.RLock()
-			for userID, client := range h.clients {
-				select {
-				case client.Send <- message:
-				default:
-					close(client.Send)
-					delete(h.clients, userID)
-				}
-			}
-			h.mutex.RUnlock()
+			h.handleBroadcast(message)
 
 		case message := <-h.privateMessage:
-			h.handlePrivateMessage(message, messageRepo)
+			h.handlePrivateMessage(message)
 		}
 	}
 }
 
-func (h *Hub) handleUserRegistration(userID int64, repo *MessageRepository) {
-	conversations, err := repo.GetConversationList(userID, 20, 0)
+func (h *Hub) handleUserRegistration(userID int64) {
+	conversations, err := h.messageRepo.GetConversationList(userID, 20, 0)
 	if err != nil {
 		log.Printf("Error fetching conversation list for user %d: %v", userID, err)
 		return
 	}
 
 	// Get unread messages
-	unreadMessages, err := repo.GetUnreadMessages(userID)
+	unreadMessages, err := h.messageRepo.GetUnreadMessages(userID)
 	if err != nil {
 		log.Printf("Error fetching unread messages for user %d: %v", userID, err)
 		return
@@ -177,23 +256,273 @@ func (h *Hub) handleUserRegistration(userID int64, repo *MessageRepository) {
 	}
 }
 
-func (h *Hub) handlePrivateMessage(msg Message, repo *MessageRepository) {
+func (h *Hub) handleClientRegistration(client *Client) {
+	h.mutex.Lock()
+	h.clients[client.UserID] = client
+	h.onlineUsers[client.UserID] = time.Now()
+	h.mutex.Unlock()
+
+	log.Printf("Client registered: %d", client.UserID)
+
+	go h.markUserOnlineInDB(client.UserID)
+
+	h.broadcastPresenceChange(client.UserID, true)
+
+	h.sendOnlineUsersToClient(client.UserID)
+
+	go h.handleUserRegistration(client.UserID)
+}
+
+func (h *Hub) handleClientUnregistration(client *Client) {
+	h.mutex.Lock()
+
+	userID := client.UserID
+
+	if _, ok := h.clients[userID]; ok {
+		delete(h.clients, userID)
+		close(client.Send)
+	}
+
+	delete(h.onlineUsers, userID)
+
+	h.mutex.Unlock()
+
+	log.Printf("Client unregistered: %d", userID)
+
+	go h.markUserOfflineInDB(userID)
+
+	h.broadcastPresenceChange(userID, false)
+}
+
+func (h *Hub) handleBroadcast(message Message) {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	for _, client := range h.clients {
+		select {
+		case client.Send <- message:
+		default:
+			log.Printf("Client %d channel full, skipping broadcast", client.UserID)
+		}
+	}
+}
+
+func (h *Hub) BroadcastToAll(messageType string, payload interface{}) {
+	message := Message{
+		Type:      messageType,
+		Timestamp: time.Now(),
+		Payload:   payload,
+	}
+
+	h.broadcast <- message
+}
+
+func (h *Hub) BroadcastToUsers(userIDs []int64, messageType string, payload interface{}) {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	message := Message{
+		Type:      messageType,
+		Timestamp: time.Now(),
+		Payload:   payload,
+	}
+
+	for _, userID := range userIDs {
+		if client, ok := h.clients[userID]; ok {
+			select {
+			case client.Send <- message:
+			default:
+				log.Printf("Client %d channel full, skipping targeted broadcast", userID)
+			}
+		}
+	}
+}
+
+func (h *Hub) SendManualNotification(userID int64, messageType string, payload interface{}) error {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	if client, ok := h.clients[userID]; ok {
+		message := Message{
+			Type:      messageType,
+			Timestamp: time.Now(),
+			Payload:   payload,
+		}
+
+		select {
+		case client.Send <- message:
+			return nil
+		default:
+			return fmt.Errorf("Client %d channel full", userID)
+		}
+	}
+
+	return fmt.Errorf("user %d not connected", userID)
+}
+
+func (h *Hub) SendToClient(userID int64, message Message) error {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	if client, ok := h.clients[userID]; ok {
+		select {
+		case client.Send <- message:
+			return nil
+		default:
+			return fmt.Errorf("client %d channel full", userID)
+		}
+	}
+
+	return fmt.Errorf("user %d not connected", userID)
+}
+
+func (h *Hub) broadcastPresenceChange(userID int64, isOnline bool) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for user presence: %v", err)
+		return
+	}
+	defer tx.Rollback()
+
+	userPresence, err := h.db.GetUserPresence(tx, userID)
+	if err != nil {
+		log.Printf("Failed to get user presence for user %d: %v", userID, err)
+		return
+	}
+
+	tx.Commit()
+
+	message := Message{
+		Type:      "presence_update",
+		Timestamp: time.Now(),
+		Payload: map[string]interface{}{
+			"user_id":     userPresence.ID,
+			"user_name":   userPresence.UserName,
+			"profile_pic": userPresence.ProfilePic,
+			"online":      isOnline,
+			"last_seen":   userPresence.LastSeen,
+		},
+	}
+
+	h.mutex.RLock()
+	for _, client := range h.clients {
+		select {
+		case client.Send <- message:
+		default:
+		}
+	}
+	h.mutex.RUnlock()
+}
+
+func (h *Hub) sendOnlineUsersToClient(targetUserID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for online users: %v", err)
+		return
+	}
+	defer tx.Rollback()
+
+	onlineUsers, err := h.db.GetOnlineUsers(tx)
+	if err != nil {
+		log.Printf("Failed to get online users: %v", err)
+		return
+	}
+
+	tx.Commit()
+
+	usersPayload := make([]map[string]interface{}, len(onlineUsers))
+	for i, user := range onlineUsers {
+		usersPayload[i] = map[string]interface{}{
+			"id":          user.ID,
+			"user_name":   user.UserName,
+			"profile_pic": user.ProfilePic,
+			"online":      user.IsOnline,
+			"last_seen":   user.LastSeen,
+		}
+	}
+
+	h.mutex.RLock()
+	if client, ok := h.clients[targetUserID]; ok {
+		message := Message{
+			Type:      "online_users",
+			Timestamp: time.Now(),
+			Payload: map[string]interface{}{
+				"users": usersPayload,
+				"count": len(usersPayload),
+			},
+		}
+
+		select {
+		case client.Send <- message:
+		default:
+		}
+	}
+	h.mutex.RUnlock()
+}
+
+func (h *Hub) sendAllUsersWithPresence(targetUserID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for all users: %v", err)
+		return
+	}
+	defer tx.Rollback()
+
+	allUsers, err := h.db.GetAllUsersWithPresence(tx)
+	if err != nil {
+		log.Printf("Failed to get all users: %v", err)
+		return
+	}
+
+	tx.Commit()
+
+	usersPayload := make([]map[string]interface{}, len(allUsers))
+	for i, user := range allUsers {
+		usersPayload[i] = map[string]interface{}{
+			"id":          user.ID,
+			"user_name":   user.UserName,
+			"profile_pic": user.ProfilePic,
+			"online":      user.IsOnline,
+			"last_seen":   user.LastSeen,
+		}
+	}
+
+	h.mutex.RLock()
+	if client, ok := h.clients[targetUserID]; ok {
+		message := Message{
+			Type:      "all_users",
+			Timestamp: time.Now(),
+			Payload: map[string]interface{}{
+				"users": usersPayload,
+				"count": len(usersPayload),
+			},
+		}
+
+		select {
+		case client.Send <- message:
+		default:
+		}
+	}
+	h.mutex.RUnlock()
+}
+
+func (h *Hub) handlePrivateMessage(msg Message) {
 	h.mutex.RLock()
 	defer h.mutex.RUnlock()
 
 	switch msg.Type {
 	case "private_message":
-		h.processPrivateMessage(msg, repo)
+		h.processPrivateMessage(msg)
 	case "mark_as_read":
-		h.processMarkAsRead(msg, repo)
+		h.processMarkAsRead(msg)
 	case "typing_indicator":
 		h.processTypingIndicator(msg)
 	case "get_conversation_list":
-		h.processGetConversationList(msg, repo)
+		h.processGetConversationList(msg)
 	}
 }
 
-func (h *Hub) processPrivateMessage(msg Message, repo *MessageRepository) {
+func (h *Hub) processPrivateMessage(msg Message) {
 	// Extract payload
 	payload, ok := msg.Payload.(map[string]any)
 	if !ok {
@@ -214,7 +543,7 @@ func (h *Hub) processPrivateMessage(msg Message, repo *MessageRepository) {
 	}
 
 	// Save to database
-	messageID, err := repo.SavePrivateMessage(msg.SenderID, int64(receiverID), content)
+	messageID, err := h.messageRepo.SavePrivateMessage(msg.SenderID, int64(receiverID), content)
 	if err != nil {
 		log.Printf("Error saving private messages: %v", err)
 		return
@@ -225,7 +554,7 @@ func (h *Hub) processPrivateMessage(msg Message, repo *MessageRepository) {
 		Type:       "private_message",
 		SenderID:   msg.SenderID,
 		ReceiverID: int64(receiverID),
-		MessageID:  string(messageID),
+		MessageID:  strconv.FormatInt(messageID, 10),
 		Timestamp:  time.Now(),
 		Payload: map[string]any{
 			"id":        messageID,
@@ -240,10 +569,10 @@ func (h *Hub) processPrivateMessage(msg Message, repo *MessageRepository) {
 		select {
 		case receiverClient.Send <- privateMsg:
 			// Mark as read since reciever is online
-			repo.MarkMessageAsRead(messageID)
+			h.messageRepo.MarkMessageAsRead(messageID)
 
 			// Update conversation list for receiver
-			h.sendConversationList(int64(receiverID), repo)
+			h.sendConversationList(int64(receiverID))
 		default:
 			log.Printf("Receiver's channel is full, message stays unread")
 		}
@@ -263,12 +592,12 @@ func (h *Hub) processPrivateMessage(msg Message, repo *MessageRepository) {
 		senderClient.Send <- ackMsg
 
 		// Update conversation list for sender
-		h.sendConversationList(msg.SenderID, repo)
+		h.sendConversationList(msg.SenderID)
 	}
 }
 
-func (h *Hub) sendConversationList(userID int64, repo *MessageRepository) {
-	conversations, err := repo.GetConversationList(userID, 50, 0)
+func (h *Hub) sendConversationList(userID int64) {
+	conversations, err := h.messageRepo.GetConversationList(userID, 50, 0)
 	if err != nil {
 		log.Printf("Error fetching conversation list for user %d: %v", userID, err)
 		return
@@ -301,7 +630,7 @@ func (h *Hub) sendConversationList(userID int64, repo *MessageRepository) {
 	}
 }
 
-func (h *Hub) processMarkAsRead(msg Message, repo *MessageRepository) {
+func (h *Hub) processMarkAsRead(msg Message) {
 	payload, ok := msg.Payload.(map[string]any)
 	if !ok {
 		return
@@ -309,12 +638,12 @@ func (h *Hub) processMarkAsRead(msg Message, repo *MessageRepository) {
 
 	// Handle single message mark as read
 	if messageID, ok := payload["message_id"].(float64); ok {
-		repo.MarkMessageAsRead(int64(messageID))
+		h.messageRepo.MarkMessageAsRead(int64(messageID))
 	}
 
 	// Handle marking all messages from a user as read
 	if senderID, ok := payload["sender_id"].(float64); ok && msg.SenderID > 0 {
-		unreadMessages, err := repo.GetUnreadMessages(msg.SenderID)
+		unreadMessages, err := h.messageRepo.GetUnreadMessages(msg.SenderID)
 		if err != nil {
 			log.Printf("Error getting unread messages: %v", err)
 			return
@@ -324,14 +653,14 @@ func (h *Hub) processMarkAsRead(msg Message, repo *MessageRepository) {
 		for _, msgData := range unreadMessages {
 			if senderIDVal, ok := msgData["sender_id"].(int64); ok && senderIDVal == int64(senderID) {
 				if msgID, ok := msgData["id"].(int64); ok {
-					repo.MarkMessageAsRead(msgID)
+					h.messageRepo.MarkMessageAsRead(msgID)
 				}
 			}
 		}
 	}
 
 	// Update conversation list and notification count
-	h.sendConversationList(msg.SenderID, repo)
+	h.sendConversationList(msg.SenderID)
 }
 
 func (h *Hub) processTypingIndicator(msg Message) {
@@ -365,7 +694,7 @@ func (h *Hub) processTypingIndicator(msg Message) {
 	}
 }
 
-func (h *Hub) processGetConversationList(msg Message, repo *MessageRepository) {
+func (h *Hub) processGetConversationList(msg Message) {
 	payload, ok := msg.Payload.(map[string]any)
 	if !ok {
 		return
@@ -381,7 +710,7 @@ func (h *Hub) processGetConversationList(msg Message, repo *MessageRepository) {
 		offset = int(o)
 	}
 
-	conversations, err := repo.GetConversationList(msg.SenderID, limit, offset)
+	conversations, err := h.messageRepo.GetConversationList(msg.SenderID, limit, offset)
 	if err != nil {
 		log.Printf("Error getting conversation list for user  %d: %v", msg.SenderID, err)
 		return
@@ -411,6 +740,12 @@ func (c *Client) ReadPump() {
 	c.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	c.Conn.SetPongHandler(func(string) error {
 		c.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+
+		c.Hub.mutex.Lock()
+		c.Hub.onlineUsers[c.UserID] = time.Now()
+		c.Hub.mutex.Unlock()
+
+		go c.Hub.updateUserLastSeen(c.UserID)
 		return nil
 	})
 
@@ -431,8 +766,26 @@ func (c *Client) ReadPump() {
 		// Handle incoming messages
 		switch msg.Type {
 		case "ping":
+			c.Hub.mutex.Lock()
+			c.Hub.onlineUsers[c.UserID] = time.Now()
+			c.Hub.mutex.Unlock()
+
+			go c.Hub.updateUserLastSeen(c.UserID)
+
 			c.Send <- Message{Type: "pong", Timestamp: time.Now()}
 
+		case "heartbeat":
+			c.Hub.mutex.Lock()
+			c.Hub.onlineUsers[c.UserID] = time.Now()
+			c.Hub.mutex.Unlock()
+
+			go c.Hub.updateUserLastSeen(c.UserID)
+
+			c.Send <- Message{Type: "heartbeat_ack", Timestamp: time.Now()}
+		case "get_online_users":
+			go c.Hub.sendOnlineUsersToClient(c.UserID)
+		case "get_all_users":
+			go c.Hub.sendAllUsersWithPresence(c.UserID)
 		case "private_message", "mark_as_read", "typing_indicator", "get_conversation_list":
 			// Route to hub for processing
 			c.Hub.privateMessage <- msg
