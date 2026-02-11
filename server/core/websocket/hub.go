@@ -338,26 +338,48 @@ func (h *Hub) BroadcastToUsers(userIDs []int64, messageType string, payload inte
 	}
 }
 
-func (h *Hub) SendManualNotification(userID int64, messageType string, payload interface{}) error {
-	h.mutex.RLock()
-	defer h.mutex.RUnlock()
-
-	if client, ok := h.clients[userID]; ok {
-		message := Message{
-			Type:      messageType,
-			Timestamp: time.Now(),
-			Payload:   payload,
-		}
-
-		select {
-		case client.Send <- message:
-			return nil
-		default:
-			return fmt.Errorf("Client %d channel full", userID)
-		}
+func (h *Hub) SendNotification(userID int64) error {
+	if userID == 0 {
+		return nil
 	}
 
-	return fmt.Errorf("user %d not connected", userID)
+	h.mutex.RLock()
+	client, ok := h.clients[userID]
+	h.mutex.RUnlock()
+
+	if !ok {
+		return fmt.Errorf("user not connected: %d", userID)
+	}
+
+	message := Message{
+		Type:      "new_notification",
+		Timestamp: time.Now(),
+		Payload: NotificationMessage{
+			Count: 1,
+		},
+	}
+
+	select {
+	case client.Send <- message:
+		return nil
+	case <-time.After(100 * time.Millisecond):
+		log.Printf("Notification cahnnel full for user %d (len=%d, cap=%d)", userID, len(client.Send), cap(client.Send))
+
+		if len(client.Send) == cap(client.Send) {
+			go func() {
+				time.Sleep(50 * time.Millisecond)
+				h.mutex.RLock()
+				currentClient, exists := h.clients[userID]
+				h.mutex.RUnlock()
+
+				if exists && currentClient == client && len(client.Send) == cap(client.Send) {
+					h.UnregisterClient(client)
+				}
+			}()
+		}
+
+		return fmt.Errorf("notification channel busy for user %d", userID)
+	}
 }
 
 func (h *Hub) SendToClient(userID int64, message Message) error {
