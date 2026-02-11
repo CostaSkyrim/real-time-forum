@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"log"
+	"sort"
 	"time"
 )
 
@@ -85,7 +86,7 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 		})
 	}
 
-	usersList = h.sortUsersByPriority(usersList, unreadMap, lastMessageMap)
+	h.sortUsersByPriority(usersList, lastMessageMap)
 
 	if client, ok := h.clients[targetUserID]; ok {
 		message := Message{
@@ -106,53 +107,32 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 	}
 }
 
-func (h *Hub) sortUsersByPriority(users []UserPresenceData, unreadMap map[int64]int, lastMessageMap map[int64]time.Time) []UserPresenceData {
-	unreadUsers := make([]UserPresenceData, 0)
-	onlineUsers := make([]UserPresenceData, 0)
-	offlineUsers := make([]UserPresenceData, 0)
-
-	for _, user := range users {
-		if user.HasUnread {
-			unreadUsers = append(unreadUsers, user)
-		} else if user.Online {
-			onlineUsers = append(onlineUsers, user)
-		} else {
-			offlineUsers = append(offlineUsers, user)
+func (h *Hub) sortUsersByPriority(users []UserPresenceData, lastMessageMap map[int64]time.Time) {
+	sort.Slice(users, func(i, j int) bool {
+		if users[i].HasUnread != users[j].HasUnread {
+			return users[i].HasUnread
 		}
-	}
 
-	for i := 0; i < len(unreadUsers)-1; i++ {
-		for j := i + 1; j < len(unreadUsers); j++ {
-			timeI := lastMessageMap[unreadUsers[i].ID]
-			timeJ := lastMessageMap[unreadUsers[j].ID]
-			if timeI.Before(timeJ) {
-				unreadUsers[i], unreadUsers[j] = unreadUsers[j], unreadUsers[i]
-			}
+		if users[i].HasUnread && users[j].HasUnread {
+			timeI := lastMessageMap[users[i].ID]
+			timeJ := lastMessageMap[users[j].ID]
+			return timeI.After(timeJ)
 		}
-	}
 
-	for i := 0; i < len(onlineUsers)-1; i++ {
-		for j := i + 1; j < len(onlineUsers); j++ {
-			if onlineUsers[i].UserName > onlineUsers[j].UserName {
-				onlineUsers[i], onlineUsers[j] = onlineUsers[j], onlineUsers[i]
-			}
+		if users[i].Online != users[j].Online {
+			return users[i].Online
 		}
-	}
 
-	for i := 0; i < len(offlineUsers)-1; i++ {
-		for j := i + 1; j < len(offlineUsers); j++ {
-			if offlineUsers[i].LastSeen.Before(offlineUsers[j].LastSeen) {
-				offlineUsers[i], offlineUsers[j] = offlineUsers[j], offlineUsers[i]
-			}
+		if users[i].Online && users[j].Online {
+			return users[i].UserName < users[j].UserName
 		}
-	}
 
-	result := make([]UserPresenceData, 0, len(users))
-	result = append(result, unreadUsers...)
-	result = append(result, onlineUsers...)
-	result = append(result, offlineUsers...)
+		if !users[i].Online && !users[j].Online {
+			return users[i].UserName < users[j].UserName
+		}
 
-	return result
+		return false
+	})
 }
 
 func (h *Hub) SendUnreadCountUpdate(targetUserID, conversationPartnerID int64, unreadCount int) {
