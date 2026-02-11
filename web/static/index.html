@@ -65,8 +65,9 @@
     <!-- Modals container (will be populated from first page) -->
     <div id="modals-container"></div>
 
-    <script src="/js/OnlineUsersWidget.js"></script>
     <script src="/js/router.js"></script>
+    <script src="/js/sendJsonReq.js"></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
 
     <div id="active-user-id" data-value='{{.ActiveUserID}}' style="display: none;"></div>
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
@@ -99,10 +100,9 @@
         // Load scripts in correct order
         document.addEventListener('DOMContentLoaded', () => {
             const requiredScripts = [
-                '/js/sendJsonReq.js',      // Depends on router
-                '/js/WsNotification.js',  // Depends on sendJsonReq
+                '/js/WsNotification.js',
                 '/js/notification-init.js',
-                '/js/loadComponent.js'     // Depends on everything
+                '/js/loadComponent.js'
             ];
 
             loadScripts(requiredScripts, () => {

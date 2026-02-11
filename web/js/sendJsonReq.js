@@ -24,6 +24,14 @@ async function sendJsonRequest(url, data, responseElement, refresh) {
                 closeAllModals();
             }
 
+            // Initialize WebSocket on successful login
+            if (url === "/login" && typeof initializeNotificationWebSocket === 'function') {
+                console.log('Login successful, initializing WebSocket');
+                setTimeout(() => {
+                    initializeNotificationWebSocket();
+                }, 100);
+            }
+
             if (refresh === true) {
                 // For SPA: instead of full refresh, check if we should navigate
                 if (typeof router !== 'undefined' && router.navigate) {

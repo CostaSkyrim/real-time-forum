@@ -71,12 +71,28 @@ class NotificationWebSocket {
             case 'new_notification':
                 this.handleNewNotification();
                 break;
+            case 'online_users':
+                this.broadcastEvent('online_users', message.payload);
+                break;
+            case 'presence_update':
+                this.broadcastEvent('presence_update', message.payload);
+                break;
+            case 'all_users':
+                this.broadcastEvent('all_users', message.payload);
+                break;
             case 'pong':
                 //keep-alive response
                 break;
             default:
                 console.log('Unknown message type:', message.type);
         }
+    }
+
+    broadcastEvent(eventType, payload) {
+        const event = new CustomEvent('websocket-' + eventType, {
+            detail: payload
+        });
+        window.dispatchEvent(event);
     }
 
     handleNewNotification() {
