@@ -9,6 +9,7 @@ class OnlineUsersWidget {
         this.allUsers = [];
         this.initialized = false;
         this.pollingInterval = null;
+        this.websocketInitialized = false;
     }
 
     // Initialize the widget and inject it into the DOM
@@ -69,8 +70,8 @@ class OnlineUsersWidget {
             this.initialized = true;
             console.log('Online Users Widget initialized successfully');
 
-            // Start fetching users
-            this.startPolling();
+            // Start listening to WebSocket events instead of polling
+            this.setupWebSocketListeners();
 
         } catch (error) {
             console.error('Failed to initialize Online Users Widget:', error);
@@ -88,20 +89,97 @@ class OnlineUsersWidget {
         }
     }
 
-    // Fetch all users from the server
-    async fetchOnlineUsers() {
+    // Setup WebSocket event listeners for real-time user updates
+    setupWebSocketListeners() {
+        // Listen for initial online users list when socket connects
+        window.addEventListener('websocket-online_users', (event) => {
+            console.log('Received online_users event:', event.detail);
+            this.handleOnlineUsersUpdate(event.detail);
+        });
+
+        // Listen for individual presence changes
+        window.addEventListener('websocket-presence_update', (event) => {
+            console.log('Received presence_update event:', event.detail);
+            this.handlePresenceUpdate(event.detail);
+        });
+
+        // Listen for all users with presence info
+        window.addEventListener('websocket-all_users', (event) => {
+            console.log('Received all_users event:', event.detail);
+            this.handleAllUsersUpdate(event.detail);
+        });
+
+        this.websocketInitialized = true;
+        console.log('WebSocket listeners setup for Online Users Widget');
+
+        // Fallback: if no data received within 2 seconds, try to fetch via API
+        setTimeout(() => {
+            if (this.allUsers.length === 0) {
+                console.log('No WebSocket data received after 2s, attempting API fallback');
+                this.fetchUsersViaAPI();
+            }
+        }, 2000);
+    }
+
+    // Fallback API fetch for users
+    async fetchUsersViaAPI() {
         try {
-            console.log('Fetching users from /api/users/online');
+            console.log('Fetching users via API fallback');
             const response = await fetch('/api/users/online');
             if (!response.ok) throw new Error('Failed to fetch users');
 
             const data = await response.json();
-            console.log('Received users data:', data);
-            this.allUsers = data.users || [];
-            this.onlineUsers = this.allUsers; // For now, show all as online i'll change this later
-            this.render();
+            if (data.users && data.users.length > 0) {
+                console.log('Got users data from API:', data.users);
+                this.allUsers = data.users;
+                this.render();
+            }
         } catch (error) {
-            console.error('Error fetching users:', error);
+            console.error('Error fetching users via API:', error);
+        }
+    }
+
+    // Handle online users list update from WebSocket
+    handleOnlineUsersUpdate(payload) {
+        if (payload && payload.users) {
+            this.allUsers = payload.users;
+            this.render();
+        }
+    }
+
+    // Handle individual presence change from WebSocket
+    handlePresenceUpdate(payload) {
+        if (!payload) return;
+
+        const userID = payload.user_id;
+        const isOnline = payload.online;
+
+        // Find user in the list
+        const userIndex = this.allUsers.findIndex(u => u.id === userID);
+
+        if (userIndex !== -1) {
+            // Update existing user's presence
+            this.allUsers[userIndex].online = isOnline;
+            this.allUsers[userIndex].last_seen = payload.last_seen;
+        } else if (isOnline) {
+            // Add new user if they're coming online
+            this.allUsers.push({
+                id: userID,
+                user_name: payload.user_name,
+                profile_pic: payload.profile_pic,
+                online: isOnline,
+                last_seen: payload.last_seen
+            });
+        }
+
+        this.render();
+    }
+
+    // Handle all users with presence update
+    handleAllUsersUpdate(payload) {
+        if (payload && payload.users) {
+            this.allUsers = payload.users;
+            this.render();
         }
     }
 
@@ -160,13 +238,26 @@ class OnlineUsersWidget {
 
         let html = '';
 
+        // Separate online and offline users
+        const onlineUsers = this.allUsers.filter(u => u.online);
+        const offlineUsers = this.allUsers.filter(u => !u.online);
+
         // Online users section
-        const onlineUsers = this.allUsers;
         if (onlineUsers.length > 0) {
             html += '<div class="users-section online-section">';
             html += '<div class="users-section-header">Online (' + onlineUsers.length + ')</div>';
             onlineUsers.forEach(user => {
                 html += this.createUserElement(user, true);
+            });
+            html += '</div>';
+        }
+
+        // Offline users section
+        if (offlineUsers.length > 0) {
+            html += '<div class="users-section offline-section">';
+            html += '<div class="users-section-header">Offline (' + offlineUsers.length + ')</div>';
+            offlineUsers.forEach(user => {
+                html += this.createUserElement(user, false);
             });
             html += '</div>';
         }
@@ -187,20 +278,12 @@ class OnlineUsersWidget {
         }
     }
 
-    // Start polling for online users
-    startPolling() {
-        console.log('Starting polling for users');
-        // Fetch immediately
-        this.fetchOnlineUsers();
-
-        // Then poll every 5 seconds
-        // NOTE: This should change to websocket
-        this.pollingInterval = setInterval(() => {
-            if (this.initialized) {
-                console.log('Polling... fetching users');
-                this.fetchOnlineUsers();
-            }
-        }, 5000);
+    // Cleanup polling (no longer used, WebSocket handles updates)
+    stopPolling() {
+        if (this.pollingInterval) {
+            clearInterval(this.pollingInterval);
+            this.pollingInterval = null;
+        }
     }
 
     // Handle user click
@@ -236,9 +319,13 @@ class OnlineUsersWidget {
 
     // Destroy module
     destroy() {
-        if (this.pollingInterval) {
-            clearInterval(this.pollingInterval);
-        }
+        this.stopPolling();
+
+        // Remove WebSocket event listeners
+        window.removeEventListener('websocket-online_users', this.handleOnlineUsersUpdate);
+        window.removeEventListener('websocket-presence_update', this.handlePresenceUpdate);
+        window.removeEventListener('websocket-all_users', this.handleAllUsersUpdate);
+
         if (this.sidebar) {
             this.sidebar.remove();
         }

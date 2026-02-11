@@ -106,67 +106,6 @@ func (h *Hub) cleanupStaleConnections() {
 		}
 	}
 }
-
-func (h *Hub) markUserOfflineInDB(userID int64) {
-	tx, err := h.db.ExportTx()
-	if err != nil {
-		log.Printf("Failed to start transaction for user %d offline: %v", userID, err)
-		return
-	}
-	defer tx.Rollback()
-
-	err = h.db.MarkUserOffline(tx, userID)
-	if err != nil {
-		log.Printf("Failed to mark user %d as offline: %v", userID, err)
-		return
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		log.Printf("Failed to commit transaction for user %d offline: %v", userID, err)
-	}
-}
-
-func (h *Hub) markUserOnlineInDB(userID int64) {
-	tx, err := h.db.ExportTx()
-	if err != nil {
-		log.Printf("Failed to start transaction for user %d online: %v", userID, err)
-		return
-	}
-	defer tx.Rollback()
-
-	err = h.db.MarkUserOnline(tx, userID)
-	if err != nil {
-		log.Printf("Failed to mark user %d as online: %v", userID, err)
-		return
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		log.Printf("Failed t commit transaction for user %d online: %v", userID, err)
-	}
-}
-
-func (h *Hub) updateUserLastSeen(userID int64) {
-	tx, err := h.db.ExportTx()
-	if err != nil {
-		log.Printf("Failed to start transaction for user %d last seen: %v", userID, err)
-		return
-	}
-	defer tx.Rollback()
-
-	err = h.db.UpdateUserLastSeen(tx, userID)
-	if err != nil {
-		log.Printf("Failed to update user %d last seen: %v", userID, err)
-		return
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		log.Printf("Failed to commit transaction for user %d last seen: %v", userID, err)
-	}
-}
-
 func (h *Hub) RegisterClient(client *Client) {
 	h.register <- client
 }
@@ -268,7 +207,8 @@ func (h *Hub) handleClientRegistration(client *Client) {
 
 	h.broadcastPresenceChange(client.UserID, true)
 
-	h.sendOnlineUsersToClient(client.UserID)
+	// Send all users with their presence status
+	h.sendAllUsersWithPresence(client.UserID)
 
 	go h.handleUserRegistration(client.UserID)
 }
@@ -730,6 +670,64 @@ func (h *Hub) processGetConversationList(msg Message) {
 	}
 }
 
+func (c *Client) handleGetConversation(msg Message) {
+	payload, ok := msg.Payload.(map[string]any)
+	if !ok {
+		log.Printf("Invalid payload type in get_conversation for user %d", c.UserID)
+		return
+	}
+
+	// Extract user_id
+	userIDVal, ok := payload["user_id"]
+	if !ok {
+		log.Printf("Missing user_id in get_conversation payload for user %d", c.UserID)
+		return
+	}
+
+	// Try to convert to float64 (JSON numbers are float64)
+	otherUserID, ok := userIDVal.(float64)
+	if !ok {
+		log.Printf("Invalid user_id type in get_conversation: %T (value: %v) for user %d", userIDVal, userIDVal, c.UserID)
+		return
+	}
+
+	limit := 50
+	if l, ok := payload["limit"].(float64); ok {
+		limit = int(l)
+	}
+
+	offset := 0
+	if o, ok := payload["offset"].(float64); ok {
+		offset = int(o)
+	}
+
+	messageRepo := NewMessageRepository(c.Hub.db)
+	messages, err := messageRepo.GetConversation(
+		c.UserID,
+		int64(otherUserID),
+		limit,
+		offset,
+	)
+	if err != nil {
+		log.Printf("Error getting conversation: %v", err)
+		return
+	}
+
+	response := Message{
+		Type:      "conversation_history",
+		Timestamp: time.Now(),
+		Payload: map[string]any{
+			"user_id":  int64(otherUserID),
+			"messages": messages,
+			"has_more": len(messages) == limit,
+			"offset":   offset,
+			"limit":    limit,
+		},
+	}
+
+	c.Send <- response
+}
+
 func (c *Client) ReadPump() {
 	defer func() {
 		c.Hub.UnregisterClient(c)
@@ -795,64 +793,6 @@ func (c *Client) ReadPump() {
 			go c.handleGetConversation(msg)
 		}
 	}
-}
-
-func (c *Client) handleGetConversation(msg Message) {
-	payload, ok := msg.Payload.(map[string]any)
-	if !ok {
-		log.Printf("Invalid payload type in get_conversation for user %d", c.UserID)
-		return
-	}
-
-	// Extract user_id
-	userIDVal, ok := payload["user_id"]
-	if !ok {
-		log.Printf("Missing user_id in get_conversation payload for user %d", c.UserID)
-		return
-	}
-
-	// Try to convert to float64 (JSON numbers are float64)
-	otherUserID, ok := userIDVal.(float64)
-	if !ok {
-		log.Printf("Invalid user_id type in get_conversation: %T (value: %v) for user %d", userIDVal, userIDVal, c.UserID)
-		return
-	}
-
-	limit := 50
-	if l, ok := payload["limit"].(float64); ok {
-		limit = int(l)
-	}
-
-	offset := 0
-	if o, ok := payload["offset"].(float64); ok {
-		offset = int(o)
-	}
-
-	messageRepo := NewMessageRepository(c.Hub.db)
-	messages, err := messageRepo.GetConversation(
-		c.UserID,
-		int64(otherUserID),
-		limit,
-		offset,
-	)
-	if err != nil {
-		log.Printf("Error getting conversation: %v", err)
-		return
-	}
-
-	response := Message{
-		Type:      "conversation_history",
-		Timestamp: time.Now(),
-		Payload: map[string]any{
-			"user_id":  int64(otherUserID),
-			"messages": messages,
-			"has_more": len(messages) == limit,
-			"offset":   offset,
-			"limit":    limit,
-		},
-	}
-
-	c.Send <- response
 }
 
 func (c *Client) WritePump() {

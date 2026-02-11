@@ -247,6 +247,18 @@
             "first_name": "christos",
             "last_name": "noobas",
             "total_karma": 3
+        },
+        {
+            "id": 17,
+            "user_name": "Kostakis",
+            "password": "pao13",
+            "profile_pic": "onizuka.jpg",
+            "bio": "CEDH and Cube beast",
+            "age": 25,
+            "gender": 1,
+            "first_name": "kostas",
+            "last_name": "petroutsos",
+            "total_karma": 9001
         }
     ],
     "posts": [
