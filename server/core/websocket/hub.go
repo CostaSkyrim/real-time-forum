@@ -210,6 +210,8 @@ func (h *Hub) handleClientRegistration(client *Client) {
 	// Send all users with their presence status
 	h.sendAllUsersWithPresence(client.UserID)
 
+	go h.SendUserListUpdate(client.UserID)
+
 	go h.handleUserRegistration(client.UserID)
 }
 
@@ -278,26 +280,48 @@ func (h *Hub) BroadcastToUsers(userIDs []int64, messageType string, payload inte
 	}
 }
 
-func (h *Hub) SendManualNotification(userID int64, messageType string, payload interface{}) error {
-	h.mutex.RLock()
-	defer h.mutex.RUnlock()
-
-	if client, ok := h.clients[userID]; ok {
-		message := Message{
-			Type:      messageType,
-			Timestamp: time.Now(),
-			Payload:   payload,
-		}
-
-		select {
-		case client.Send <- message:
-			return nil
-		default:
-			return fmt.Errorf("Client %d channel full", userID)
-		}
+func (h *Hub) SendNotification(userID int64) error {
+	if userID == 0 {
+		return nil
 	}
 
-	return fmt.Errorf("user %d not connected", userID)
+	h.mutex.RLock()
+	client, ok := h.clients[userID]
+	h.mutex.RUnlock()
+
+	if !ok {
+		return fmt.Errorf("user not connected: %d", userID)
+	}
+
+	message := Message{
+		Type:      "new_notification",
+		Timestamp: time.Now(),
+		Payload: NotificationMessage{
+			Count: 1,
+		},
+	}
+
+	select {
+	case client.Send <- message:
+		return nil
+	case <-time.After(100 * time.Millisecond):
+		log.Printf("Notification cahnnel full for user %d (len=%d, cap=%d)", userID, len(client.Send), cap(client.Send))
+
+		if len(client.Send) == cap(client.Send) {
+			go func() {
+				time.Sleep(50 * time.Millisecond)
+				h.mutex.RLock()
+				currentClient, exists := h.clients[userID]
+				h.mutex.RUnlock()
+
+				if exists && currentClient == client && len(client.Send) == cap(client.Send) {
+					h.UnregisterClient(client)
+				}
+			}()
+		}
+
+		return fmt.Errorf("notification channel busy for user %d", userID)
+	}
 }
 
 func (h *Hub) SendToClient(userID int64, message Message) error {
@@ -513,9 +537,28 @@ func (h *Hub) processPrivateMessage(msg Message) {
 
 			// Update conversation list for receiver
 			h.sendConversationList(int64(receiverID))
+
+			go h.SendUserListUpdate(int64(receiverID))
+
+			go h.SendUserPriorityBoost(int64(receiverID), msg.SenderID)
 		default:
 			log.Printf("Receiver's channel is full, message stays unread")
+
+			// even if the channel is full, we still update unread counts
+			go func() {
+				conversations, _ := h.messageRepo.GetConversationList(int64(receiverID), 100, 0)
+				for _, conv := range conversations {
+					if userID, ok := conv["user_id"].(int64); ok && userID == msg.SenderID {
+						if unreadCount, ok := conv["unread_count"].(int64); ok {
+							h.SendUnreadCountUpdate(int64(receiverID), msg.SenderID, int(unreadCount))
+						}
+						break
+					}
+				}
+			}()
 		}
+	} else {
+		log.Printf("User %d offline, message saved as unread", int64(receiverID))
 	}
 
 	// Some acknowledgment to sender
@@ -533,6 +576,8 @@ func (h *Hub) processPrivateMessage(msg Message) {
 
 		// Update conversation list for sender
 		h.sendConversationList(msg.SenderID)
+
+		go h.SendUserListUpdate(msg.SenderID)
 	}
 }
 
@@ -576,6 +621,8 @@ func (h *Hub) processMarkAsRead(msg Message) {
 		return
 	}
 
+	var conversationPartnerID int64
+
 	// Handle single message mark as read
 	if messageID, ok := payload["message_id"].(float64); ok {
 		h.messageRepo.MarkMessageAsRead(int64(messageID))
@@ -583,6 +630,7 @@ func (h *Hub) processMarkAsRead(msg Message) {
 
 	// Handle marking all messages from a user as read
 	if senderID, ok := payload["sender_id"].(float64); ok && msg.SenderID > 0 {
+		conversationPartnerID = int64(senderID)
 		unreadMessages, err := h.messageRepo.GetUnreadMessages(msg.SenderID)
 		if err != nil {
 			log.Printf("Error getting unread messages: %v", err)
@@ -601,6 +649,12 @@ func (h *Hub) processMarkAsRead(msg Message) {
 
 	// Update conversation list and notification count
 	h.sendConversationList(msg.SenderID)
+
+	go h.SendUserListUpdate(msg.SenderID)
+
+	if conversationPartnerID > 0 {
+		go h.SendUnreadCountUpdate(msg.SenderID, conversationPartnerID, 0)
+	}
 }
 
 func (h *Hub) processTypingIndicator(msg Message) {
