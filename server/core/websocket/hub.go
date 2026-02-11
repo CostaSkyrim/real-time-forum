@@ -270,6 +270,8 @@ func (h *Hub) handleClientRegistration(client *Client) {
 
 	h.sendOnlineUsersToClient(client.UserID)
 
+	go h.SendUserListUpdate(client.UserID)
+
 	go h.handleUserRegistration(client.UserID)
 }
 
@@ -595,9 +597,28 @@ func (h *Hub) processPrivateMessage(msg Message) {
 
 			// Update conversation list for receiver
 			h.sendConversationList(int64(receiverID))
+
+			go h.SendUserListUpdate(int64(receiverID))
+
+			go h.SendUserPriorityBoost(int64(receiverID), msg.SenderID)
 		default:
 			log.Printf("Receiver's channel is full, message stays unread")
+
+			// even if the channel is full, we still update unread counts
+			go func() {
+				conversations, _ := h.messageRepo.GetConversationList(int64(receiverID), 100, 0)
+				for _, conv := range conversations {
+					if userID, ok := conv["user_id"].(int64); ok && userID == msg.SenderID {
+						if unreadCount, ok := conv["unread_count"].(int64); ok {
+							h.SendUnreadCountUpdate(int64(receiverID), msg.SenderID, int(unreadCount))
+						}
+						break
+					}
+				}
+			}()
 		}
+	} else {
+		log.Printf("User %d offline, message saved as unread", int64(receiverID))
 	}
 
 	// Some acknowledgment to sender
@@ -615,6 +636,8 @@ func (h *Hub) processPrivateMessage(msg Message) {
 
 		// Update conversation list for sender
 		h.sendConversationList(msg.SenderID)
+
+		go h.SendUserListUpdate(msg.SenderID)
 	}
 }
 
@@ -658,6 +681,8 @@ func (h *Hub) processMarkAsRead(msg Message) {
 		return
 	}
 
+	var conversationPartnerID int64
+
 	// Handle single message mark as read
 	if messageID, ok := payload["message_id"].(float64); ok {
 		h.messageRepo.MarkMessageAsRead(int64(messageID))
@@ -665,6 +690,7 @@ func (h *Hub) processMarkAsRead(msg Message) {
 
 	// Handle marking all messages from a user as read
 	if senderID, ok := payload["sender_id"].(float64); ok && msg.SenderID > 0 {
+		conversationPartnerID = int64(senderID)
 		unreadMessages, err := h.messageRepo.GetUnreadMessages(msg.SenderID)
 		if err != nil {
 			log.Printf("Error getting unread messages: %v", err)
@@ -683,6 +709,12 @@ func (h *Hub) processMarkAsRead(msg Message) {
 
 	// Update conversation list and notification count
 	h.sendConversationList(msg.SenderID)
+
+	go h.SendUserListUpdate(msg.SenderID)
+
+	if conversationPartnerID > 0 {
+		go h.SendUnreadCountUpdate(msg.SenderID, conversationPartnerID, 0)
+	}
 }
 
 func (h *Hub) processTypingIndicator(msg Message) {
