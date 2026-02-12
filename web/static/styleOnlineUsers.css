@@ -128,6 +128,17 @@
     padding-left: 20px;
 }
 
+.online-user-item.self {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.online-user-item.self:hover {
+    background: transparent;
+    padding-left: 15px;
+    border-left: none;
+}
+
 /* User avatar */
 .user-avatar-small {
     width: 50px;

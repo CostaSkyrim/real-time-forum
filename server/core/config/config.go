@@ -27,6 +27,8 @@ type User struct {
 	BanExpDate   time.Time `json:"banexpdate"`
 	BanReason    string    `json:"ban_reason"`
 	BannedBy     string    `json:"banned_by"`
+	LastSeen     time.Time `json:"last_seen"`
+	IsOnline     bool      `json:"is_online"`
 }
 
 // Data format for all post info in the database
