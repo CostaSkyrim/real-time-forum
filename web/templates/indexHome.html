@@ -17,14 +17,18 @@
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
     <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
 
-    <!-- Online Users Widget Script -->
+    {{ if .IsLoggedIn }}
     <script src="/js/OnlineUsersWidget.js"></script>
     <script src="/js/MessageWindow.js"></script>
+    {{ end }}
 </head>
 
 <body style="padding-top: 60px;">
+    <!-- Store the current user ID in a data attribute -->
+    <div id="current-user" data-user-id="{{ .ActiveUser.ID }}" style="display: none;"></div>
+
     <script>
-        window.currentUserId = {{ .ActiveUser.ID }};
+        window.currentUserId = parseInt(document.getElementById('current-user').getAttribute('data-user-id')) || 0;
     </script>
 
     <!-- Store the IsLoggedIn value in a hidden element or data attribute -->

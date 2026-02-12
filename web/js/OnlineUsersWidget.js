@@ -4,7 +4,6 @@ class OnlineUsersWidget {
     constructor() {
         this.sidebar = null;
         this.usersList = null;
-        this.onlineCount = null;
         this.onlineUsers = [];
         this.allUsers = [];
         this.initialized = false;
@@ -26,22 +25,21 @@ class OnlineUsersWidget {
         <div class="online-users-header">
             <h3>
                 Users
-                <span class="online-count-badge" id="online-count">0</span>
             </h3>
         </div>
-        <div class="online-users-container">
-            <div class="online-users-scrollable" id="online-users-scrollable">
-                <ul class="online-users-list" id="online-users-list">
-                    <div class="online-users-empty">
-                        <div class="empty-icon">
-                            <i class="fas fa-user-slash"></i>
-                        </div>
-                        <p>Loading users...</p>
+    <div class="online-users-container">
+        <div class="online-users-scrollable" id="online-users-scrollable">
+            <ul class="online-users-list" id="online-users-list">
+                <div class="online-users-empty">
+                    <div class="empty-icon">
+                        <i class="fas fa-user-slash"></i>
                     </div>
-                </ul>
-            </div>
+                    <p>Loading users...</p>
+                </div>
+            </ul>
         </div>
     </div>
+</div>
 `;
 
             // Inject the widget into the page
@@ -54,9 +52,8 @@ class OnlineUsersWidget {
             // Cache DOM elements
             this.sidebar = document.getElementById('online-users-sidebar');
             this.usersList = document.getElementById('online-users-list');
-            this.onlineCount = document.getElementById('online-count');
 
-            if (!this.sidebar || !this.usersList || !this.onlineCount) {
+            if (!this.sidebar || !this.usersList) {
                 throw new Error('Failed to find widget elements in DOM');
             }
 
@@ -194,9 +191,11 @@ class OnlineUsersWidget {
     createUserElement(user, isOnline = true) {
         const statusText = isOnline ? 'Online' : 'Offline';
         const offlineClass = !isOnline ? 'offline' : '';
+        const currentUserId = parseInt(window.currentUserId) || 0;
+        const isSelf = user.id === currentUserId ? 'self' : '';
 
         return `
-            <li class="online-user-item ${offlineClass}" data-user-id="${user.id}">
+            <li class="online-user-item ${offlineClass} ${isSelf}" data-user-id="${user.id}">
                 <img 
                     src="/image/${encodeURIComponent(user.profile_pic)}" 
                     alt="${this.escapeHtml(user.user_name)}"
@@ -265,17 +264,19 @@ class OnlineUsersWidget {
         this.usersList.innerHTML = html;
 
         // Add click listeners
+        const currentUserId = parseInt(window.currentUserId) || 0;
         document.querySelectorAll('.online-user-item').forEach(item => {
             item.addEventListener('click', (e) => {
                 const userId = parseInt(item.getAttribute('data-user-id'));
+                // Don't allow clicking on self
+                if (userId === currentUserId) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
                 this.onUserClick(userId);
             });
         });
-
-        // Update online count
-        if (this.onlineCount) {
-            this.onlineCount.textContent = onlineUsers.length;
-        }
     }
 
     // Cleanup polling (no longer used, WebSocket handles updates)
@@ -296,6 +297,13 @@ class OnlineUsersWidget {
 
         if (!isLoggedIn) {
             alert('Please log in to send messages');
+            return;
+        }
+
+        // Prevent user from messaging themselves
+        const currentUserId = parseInt(window.currentUserId) || 0;
+        if (userId === currentUserId) {
+            alert('You cannot message yourself');
             return;
         }
 
