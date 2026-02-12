@@ -11,6 +11,7 @@ class MessageWindow {
         this.messages = [];
         this.isLoading = false;
         this.isLoadingMore = false;
+        this.ws = null;
         this.wsConnected = false;
 
         // Pagination properties
@@ -19,10 +20,6 @@ class MessageWindow {
         this.hasMoreMessages = true;
         this.scrollDebounceTimer = null;
         this.scrollDebounceDelay = 300; // ms
-
-        // Get websocket manager
-        this.wsManager = WebSocketManager.getInstance();
-        this.wsConnected = false;
     }
 
     // Create and inject the message window into the DOM
@@ -76,133 +73,9 @@ class MessageWindow {
         this.loadConversation();
 
         // Connect to WebSocket
-        this.registerWebsocketHandler();
+        this.connectWebSocket();
 
         console.log(`Message window created for user: ${this.userName}`);
-    }
-
-    registerWebsocketHandler() {
-        const currentUserId = this.getCurrentUserId();
-        if (!currentUserId) {
-            console.error('Cannot register Websocket handler: no user ID');
-            return;
-        }
-
-        this.wsManager.init(currentUserId);
-
-        this.wsManager.registerHandler(this.userId, (msg) => {
-            if (msg.type === 'message') {
-                this.handleIncomingMessage(msg.payload);
-            }
-        });
-
-        this.wsConnected = true;
-    }
-
-    handleIncomingMessage(payload) {
-        const currentUserId = this.getCurrentUserId();
-
-        if (payload.sender_id === currentUserId || payload.receiver_id === currentUserId) {
-            this.messages.push({
-                content: payload.content,
-                timestamp: payload.timestamp,
-                isSent: payload.sender_id === currentUserId,
-                id: payload.id,
-            });
-            this.renderMessages();
-            this.scrollToBottom();
-        }
-    }
-
-    sendMessage() {
-        const messageText = this.messageInput.value.trim();
-
-        if (!messageText) {
-            return;
-        }
-
-        const currentUserId = this.getCurrentUserId();
-
-        if (!currentUserId || isNaN(currentUserId) || currentUserId <= 0) {
-            console.error('Current user ID not found');
-            alert('Please log in to send messages');
-            return;
-        }
-
-        const msgData = {
-            type: 'message',
-            payload: {
-                receiver_id: this.userId,
-                content: messageText
-            }
-        };
-
-        const tempMessage = {
-            content: messageText,
-            timestamp: new Date().toISOString(),
-            isSent: true,
-            sender_id: currentUserId,
-            receiver_id: this.userId,
-            temp: true
-        };
-
-        this.messages.push(tempMessage);
-        this.renderMessages();
-        this.scrollToBottom();
-
-        this.messageInput.value = '';
-
-        if (this.wsManager.send(msgData)) {
-            console.log('Message sent via websocket')
-        } else {
-            this.sendMessageHTTP(messageText);
-        }
-    }
-
-    // fallback: send message via http
-    async sendMessageHTTP(messageText) {
-        try {
-            const response = await fetch(`/api/messages/send`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    receiver_id: this.userId,
-                    content: messageText
-                })
-            });
-
-            if (!response.ok) {
-                console.error('Failed to send message');
-                this.messages = this.messages.filter(m => !m.temp);
-                this.renderMessages();
-                return;
-            }
-
-            const data = await response.json();
-            const tempMessage = this.messages.find(m => m.temp);
-            if (tempMessage) {
-                tempMessage.id = data.id;
-                delete tempMessage.temp;
-            }
-        } catch (error) {
-            console.error('Error sending message:', error);
-            this.messages = this.messages.filter(m => !m.temp);
-            this.renderMessages();
-        }
-    }
-
-    close() {
-        const currentUserId = this.getCurrentUserId();
-        if (currentUserId) {
-            this.wsManager.unregisterHandler(this.userId, this.handleIncomingMessage);
-        }
-
-        if (this.container) {
-            this.container.remove();
-            console.log(`Message window for ${this.userName} closed`);
-        }
-
-        delete openMessageWindows[this.userId];
     }
 
     // Inject styling for message window
@@ -418,6 +291,167 @@ class MessageWindow {
         });
 
         console.log('Finished rendering', this.messages.length, 'messages');
+    }
+
+    // Connect WebSocket for this window
+    connectWebSocket() {
+        const currentUserId = this.getCurrentUserId();
+        if (!currentUserId) {
+            console.error('Cannot connect WebSocket: no user ID');
+            return;
+        }
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/messages?user_id=${currentUserId}`;
+
+        console.log('Connecting WebSocket for user:', currentUserId, 'URL:', wsUrl);
+
+        try {
+            this.ws = new WebSocket(wsUrl);
+            this.ws.currentUserId = currentUserId;
+
+            this.ws.onopen = () => {
+                console.log('WebSocket connected for user:', currentUserId);
+                this.wsConnected = true;
+
+                // Send authentication message
+                this.ws.send(JSON.stringify({
+                    type: 'auth',
+                    payload: {
+                        user_id: currentUserId
+                    }
+                }));
+            };
+
+            this.ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    console.log('WebSocket message received:', msg);
+
+                    if (msg.type === 'message') {
+                        const payload = msg.payload;
+                        const currentUserId = this.getCurrentUserId();
+
+                        // Only add if it's for this conversation
+                        if (payload.sender_id === currentUserId || payload.receiver_id === currentUserId) {
+                            this.messages.push({
+                                content: payload.content,
+                                timestamp: payload.timestamp,
+                                isSent: payload.sender_id === currentUserId,
+                                id: payload.id,
+                            });
+                            this.renderMessages();
+                            this.scrollToBottom();
+                        }
+                    } else if (msg.type === 'message_sent') {
+                        // Confirmation that our message was sent
+                        console.log('Message sent confirmation:', msg.payload);
+                    }
+                } catch (error) {
+                    console.error('Error parsing WebSocket message:', error);
+                }
+            };
+
+            this.ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                this.wsConnected = false;
+            };
+
+            this.ws.onclose = () => {
+                console.log('WebSocket disconnected');
+                this.wsConnected = false;
+                this.ws = null;
+            };
+        } catch (error) {
+            console.error('Failed to connect WebSocket:', error);
+        }
+    }
+
+    // Send a message via WebSocket (primary) or HTTP (fallback)
+    sendMessage() {
+        const messageText = this.messageInput.value.trim();
+        if (!messageText) return;
+
+        const currentUserId = this.getCurrentUserId();
+        if (!currentUserId || isNaN(currentUserId) || currentUserId <= 0) {
+            console.error('Current user ID not found');
+            alert('Please log in to send messages');
+            return;
+        }
+
+        // Optimistic UI update
+        const tempMessage = {
+            content: messageText,
+            timestamp: new Date().toISOString(),
+            isSent: true,
+            sender_id: currentUserId,
+            receiver_id: this.userId,
+            temp: true
+        };
+        this.messages.push(tempMessage);
+        this.renderMessages();
+        this.scrollToBottom();
+        this.messageInput.value = '';
+
+        // Try WebSocket first
+        if (this.wsConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+            const msgData = {
+                type: 'message',
+                payload: {
+                    receiver_id: this.userId,
+                    content: messageText
+                }
+            };
+            this.ws.send(JSON.stringify(msgData));
+            console.log('Message sent via WebSocket');
+        } else {
+            // Fallback to HTTP
+            this.sendMessageHTTP(messageText);
+        }
+    }
+
+    // Fallback: send message via HTTP
+    async sendMessageHTTP(messageText) {
+        try {
+            const response = await fetch(`/api/messages/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    receiver_id: this.userId,
+                    content: messageText
+                })
+            });
+
+            if (!response.ok) {
+                console.error('Failed to send message');
+                this.messages = this.messages.filter(m => !m.temp);
+                this.renderMessages();
+                return;
+            }
+
+            const data = await response.json();
+            const tempMessage = this.messages.find(m => m.temp);
+            if (tempMessage) {
+                tempMessage.id = data.id;
+                delete tempMessage.temp;
+            }
+        } catch (error) {
+            console.error('Error sending message:', error);
+            this.messages = this.messages.filter(m => !m.temp);
+            this.renderMessages();
+        }
+    }
+
+    // Close the message window and WebSocket
+    close() {
+        if (this.ws) {
+            this.ws.close();
+        }
+        if (this.container) {
+            this.container.remove();
+            console.log(`Message window for ${this.userName} closed`);
+        }
+        delete openMessageWindows[this.userId];
     }
 
     // Get current user ID from page

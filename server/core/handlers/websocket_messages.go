@@ -36,7 +36,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *database.DataB
 		return
 	}
 
-	hub := websocket.GetWebsocketHub()
+	hub := GetWebSocketHub(db)
 
 	client := &websocket.Client{
 		UserID: activeUser.ID,

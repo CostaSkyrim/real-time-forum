@@ -54,11 +54,6 @@ var Upgrader = websocket.Upgrader{
 	},
 }
 
-var (
-	webSocketHub     *Hub
-	webSocketHubOnce sync.Once
-)
-
 func NewHub(db *database.DataBase) *Hub {
 	hub := &Hub{
 		clients:        make(map[int64]map[*Client]bool),
@@ -75,21 +70,6 @@ func NewHub(db *database.DataBase) *Hub {
 	go hub.startCleanupRoutine()
 
 	return hub
-}
-
-func GetWebsocketHub() *Hub {
-	webSocketHubOnce.Do(func() {
-		panic("Websocket hub not initialized - call InitWebSocketHub first")
-	})
-	return webSocketHub
-}
-
-func InitWebSocketHub(db *database.DataBase) *Hub {
-	webSocketHubOnce.Do(func() {
-		webSocketHub = NewHub(db)
-		go webSocketHub.Run()
-	})
-	return webSocketHub
 }
 
 func (h *Hub) startCleanupRoutine() {
