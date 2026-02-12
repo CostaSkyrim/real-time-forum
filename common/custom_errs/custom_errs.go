@@ -1,6 +1,6 @@
 package custom_errs
 
-//contains error constants
+// contains error constants
 
 import "errors"
 
@@ -95,4 +95,10 @@ var (
 	ErrNotificationFailed = errors.New("notification failed")
 	ErrUserNotConnected   = errors.New("user not connected")
 	ErrGeneralSse         = errors.New("something went wrong")
+)
+
+// Websocket errors
+var (
+	ErrChannelFull = errors.New("Client channel is full")
+	ErrUserOffline = errors.New("User is offline")
 )

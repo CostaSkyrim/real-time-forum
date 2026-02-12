@@ -108,6 +108,13 @@ class SPARouter {
 
         // Update any hidden auth elements
         this.updateAuthElements(doc);
+        this.updateWindowUserGlobals();
+
+        if (window.MessageWebSocketInitializer) {
+            setTimeout(() => {
+                window.MessageWebSocketInitializer.reinit();
+            }, 50);
+        }
 
         // Update the page title
         document.title = doc.title;

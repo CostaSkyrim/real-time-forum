@@ -1,30 +1,17 @@
 package handlers
 
 import (
-	"forum/persistence/database"
-	"forum/server/core/config"
-	"forum/server/core/websocket"
 	"log"
 	"net/http"
 	"strconv"
-	"sync"
 	"time"
+
+	"forum/persistence/database"
+	"forum/server/core/config"
+	"forum/server/core/websocket"
 )
 
-var (
-	messageHub     *websocket.MessageHub
-	messageHubOnce sync.Once
-)
-
-func GetMessageHub(db *database.DataBase) *websocket.MessageHub {
-	messageHubOnce.Do(func() {
-		messageHub = websocket.NewMessageHub(db)
-		go messageHub.Run()
-	})
-	return messageHub
-}
-
-func MessageWebSocketHandler(w http.ResponseWriter, r *http.Request, db *database.DataBase, activeUser *config.User) {
+func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *database.DataBase, activeUser *config.User) {
 	if activeUser.ID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -49,20 +36,20 @@ func MessageWebSocketHandler(w http.ResponseWriter, r *http.Request, db *databas
 		return
 	}
 
-	hub := GetMessageHub(db)
+	hub := websocket.GetWebsocketHub()
 
-	client := &websocket.MessageClient{
+	client := &websocket.Client{
 		UserID: activeUser.ID,
 		Hub:    hub,
 		Conn:   conn,
-		Send:   make(chan websocket.MessageData, 256),
+		Send:   make(chan websocket.Message, 256),
 	}
 
 	// DEBUG
 	log.Printf("Created WebSocket client for user ID: %d\n", activeUser.ID)
 
 	// Send welcome message with user ID
-	welcomeMsg := websocket.MessageData{
+	welcomeMsg := websocket.Message{
 		Type: "welcome",
 		Payload: map[string]interface{}{
 			"user_id": activeUser.ID,
@@ -70,7 +57,12 @@ func MessageWebSocketHandler(w http.ResponseWriter, r *http.Request, db *databas
 		},
 		Timestamp: time.Now(),
 	}
-	client.Send <- welcomeMsg
+
+	select {
+	case client.Send <- welcomeMsg:
+	default:
+		log.Printf("Welcome channel full for user %d", activeUser.ID)
+	}
 
 	hub.RegisterClient(client)
 	defer hub.UnregisterClient(client)

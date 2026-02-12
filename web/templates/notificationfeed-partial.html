@@ -2,6 +2,7 @@
 <div id="notifications-data" data-json='{{.NotificationsJson}}' style="display: none;"></div>
 <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
 <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
+<div id="auth-status" data-logged-in="{{.IsLoggedIn}}" data-user-id="{{.ActiveUserID}}" style="display: none;"></div>
 
 <div class="layout">
     <!-- Middle Section -->
@@ -14,7 +15,15 @@
 </div>
 
 <script>
-    // Initialize when this content loads in SPA
+    // Update window.currentUserId for the SPA
+    window.currentUserId = {{ .ActiveUser.ID }};
+    
+    // Re-initialize Message WebSocket for the new user context
+    if (window.MessageWebSocketInitializer) {
+        window.MessageWebSocketInitializer.reinit();
+    }
+    
+    // Initialize page if function exists
     if (window.initializePage) {
         window.initializePage();
     }
