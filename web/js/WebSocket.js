@@ -1,0 +1,496 @@
+class WebSocket {
+    constructor() {
+        this.socket = null;
+        this.isConnected = false;
+        this.reconnectAttempts = 0;
+        this.maxReconnectAttempts = 5;
+        this.reconnectDelay = 1000;
+        this.pingInterval = null;
+        this.messageHandlers = new Map();
+        this.userId = null;
+        this.pendingMessages = [];
+
+        // track open message windows
+        this.openMessageWindows = new Map();
+
+        this.unreadCounts = new Map();
+
+        this.callbacks = {
+            onNotification: null,
+            onPresenceUpdate: null,
+            onUserListUpdate: null,
+            onConnectionChange: null
+        };
+    }
+
+    connect(userId) {
+        if (!userId || userId <= 0) {
+            console.error('Cannot connect Websocket: invalid user ID');
+            return;
+        }
+
+        this.userId = userId;
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        console.log('🔌 Connecting unified Websocket for user:', userId);
+        const wsUrl = `${protocol}//${window.location.host}/ws?user_id=${userId}`;
+
+        try {
+            this.socket = new WebSocket(wsUrl);
+            this.setupSocketHandlers();
+        } catch (error) {
+            console.error('Failed to create websocket:', error);
+            this.attemptReconnect();
+        }
+    }
+
+    setupSocketHandlers() {
+        this.socket.onopen = () => {
+            console.log('Websocket connected');
+            this.isConnected = true;
+            this.reconnectAttempts = 0;
+
+            this.send({
+                type: 'auth',
+                payload: { user_id: this.userId }
+            });
+
+            this.flushPendingMessages();
+            this.startPingInterval();
+            this.triggerCallback('onConnectionChange', { status: 'connected '});
+        };
+
+        this.socket.onmessage = (event) => {
+            try {
+                const message = JSON.parse(event.data);
+                console.log('📨 Received:', message.type, message);
+                this.handleMessage(message);
+            } catch (error) {
+                console.error('Failed to parse Websocket message:', error);
+            }
+        };
+
+        this.socket.onclose = () => {
+            console.log('Websocket diconnected');
+            this.isConnected = false;
+            this.stopPingInterval();
+            this.attemptReconnect();
+            this.triggerCallback('onConnectionChange', { status: 'disconnected' });
+        };
+
+        this.socket.onerror = (error) => {
+            console.error('Websocket error:', error);
+        };
+    }
+    
+    handleMessage(message) {
+        if (this.messageHandlers.has(message.type)) {
+            this.messageHandlers.get(message.type).forEach(handler => handler(message.payload));
+        }
+
+        switch(message.type) {
+            // === PRESENCE AND USER LIST ===
+            case 'presence_update':
+                this.handlePresenceUpdate(message.payload);
+                this.triggerCallback('onPresenceUpdate', message.payload);
+                break;
+            case 'online_users':
+            case 'all_users':
+            case 'user_list_update':
+                this.triggerCallback('onUserListUpdate', message.payload);
+                break;
+
+            // === NOTIFICATIONS ===
+            case 'notification_count':
+                this.handleNotificationCount(message.payload);
+                this.triggerCallback('onNotification', { type: 'count', payload: message.payload });
+                break;
+            case 'new_notification':
+                this.handleNewNotification(message.payload);
+                this.triggerCallback('onNotification', { type: 'new', payload: message.payload });
+                break;
+
+            // === PRIVATE MESSAGES ===
+            case 'private_message':
+                this.handlePrivateMessage(message);
+                break;
+            case 'message_sent':
+                this.handleMessageSent(message.payload);
+                break;
+            case 'conversation_list':
+                this.broadcastToMessageWindows('conversation_list', message.payload);
+                break;
+            case 'unread_messages':
+                this.handleUnreadMessages(message.payload);
+                break;
+            case 'typing_indicator':
+                this.handleTypingIndicator(message.payload);
+                break;
+            case 'unread_count_update':
+                this.handleUnreadCountUpdate(message.payload);
+                break;
+            case 'user_priority_boost':
+                this.handlePriorityBoost(message.payload);
+                break;
+
+            // === KEEP ALIVE ===
+            case 'pong':
+                break;
+            case 'welcome':
+                console.log('👋 Server welcome', message.payload);
+                break;
+            default:
+                console.log('Unknown message type:', message.type);
+        }
+    }
+
+    // === PRIVATE MESSAGE HANDLING ===
+
+    openMessageWindow(userId, userName) {
+        if (this.openMessageWindows.has(userId)) {
+            const existingWindow = this.openMessageWindows.get(userId);
+            existingWindow.focus();
+            return existingWindow;
+        }
+
+        const messageWindow = new MessageWindow(userId, userName, this);
+
+        messageWindow.create();
+        this.openMessageWindows.set(userId, messageWindow);
+
+        this.unreadCounts.set(userId, 0);
+        this.updateGlobalUnreadBadge();
+
+        return messageWindow;
+    }
+
+    closeMessageWindow(userId) {
+        if (this.openMessageWindows.has(userId)) {
+            const window = this.openMessageWindows.get(userId);
+            window.destroy();
+            this.openMessageWindows.delete(userId);
+        }
+    }
+
+    sendPrivateMessage(receiverId, content) {
+        this.send({
+            type: 'private_message',
+            payload: {
+                receiver_id: receiverId,
+                content: content
+            }
+        });
+    }
+
+    markMessageAsRead(senderId, messageIds) {
+        this.send({
+            type: 'mark_as_read',
+            payload: {
+                sender_id: senderId,
+                message_ids: messageIds
+            }
+        });
+    }
+
+    sendTypingIndicator(receiverId, isTyping) {
+        this.send({
+            type: 'typing_indicator',
+            payload: {
+                receiver_id: receiverId,
+                is_typing: isTyping
+            }
+        });
+    }
+
+    requestConversationList(limit = 50, offset = 0) {
+        this.send({
+            type: 'get_conversation_list',
+            payload: { limit, offset }
+        });
+    }
+
+    handlePrivateMessage(message) {
+        const { sender_id, receiver_id, content, id, timestamp } = message.payload;
+
+        const otherUserId = sender_id === this.userId ? receiver_id : sender_id;
+
+        if (this.openMessageWindows.has(otherUserId)) {
+            const window = this.openMessageWindows.get(otherUserId);
+            window.receiveMessage({
+                id,
+                content,
+                sender_id,
+                timestamp,
+                isSent: sender_id === this.userId
+            });
+        } else {
+            const currentCount = this.unreadCounts.get(otherUserId) || 0;
+            this.unreadCounts.set(otherUserId, currentCount + 1);
+            this.updateGlobalUnreadBadge();
+
+            if (document.hidden && Notification.permission === 'granted') {
+                const sender = message.payload.sender_name || 'Someone';
+                new Notification(`New message from ${sender}`, {
+                    body: content.substring(0, 50) + (content.length > 50 ? '...' : ''),
+                    icon: '/favicon.ico'
+                });
+            }
+
+            this.broadcastEvent('new-message-preview', {
+                from_user_id: otherUserId,
+                from_user_name: message.payload.sender_name,
+                content: content.substring(0, 30) + (content.length > 30 ? '...' : ''),
+                unread_count: this.unreadCounts.get(otherUserId)
+            });
+        }
+    }
+
+    handleMessageSent(payload) {
+        const { message_id, receiver_id, status } = payload;
+
+        if (this.openMessageWindows.has(receiver_id)) {
+            const window = this.openMessageWindows.get(receiver_id);
+            window.confirmMessageSent(message_id);
+        }
+    }
+
+    handleTypingIndicator(payload) {
+        const { sender_id, is_typing } = payload;
+
+        if (this.openMessageWindows.has(sender_id)) {
+            const window = this.openMessageWindows.get(sender_id);
+            window.showTypingIndicator(is_typing);
+        }
+    }
+
+    handleUnreadMessages(payload) {
+        if (payload.messages) {
+            const unreadBySender = {};
+            payload.messages.forEach(msg => {
+                if (!unreadBySender[msg.sender_id]) {
+                    unreadBySender[msg.sender_id] = [];
+                }
+                unreadBySender[msg.sender_id].push(msg);
+            });
+
+            Object.keys(unreadBySender).forEach(senderId => {
+                const count = unreadBySender[senderId].length;
+                this.unreadCounts.set(parseInt(senderId), count);
+            });
+
+            this.updateGlobalUnreadBadge();
+            this.broadcastEvent('unread-messages', unreadBySender);
+        }
+    }
+
+    handleUnreadCountUpdate(payload) {
+        const { user_id, unread_count, has_unread } = payload;
+
+        if (has_unread) {
+            this.unreadCounts.set(user_id, unread_count);
+        } else {
+            this.unreadCounts.delete(user_id);
+        }
+
+        this.updateGlobalUnreadBadge();
+
+        if (this.openMessageWindows.has(user_id)) {
+            const window = this.openMessageWindows.get(user_id);
+            window.updateUnreadCount(unread_count);
+        }
+    }
+
+    handlePriorityBoost(payload) {
+        this.broadcastEvent('priority-boost', payload);
+    }
+
+    updateGlobalUnreadBadge() {
+        let totalUnread = 0;
+        this.unreadCounts.forEach(count => totalUnread += count);
+
+        const badge = document.getElementById('total-unread-badge');
+        if (badge) {
+            badge.textContent = totalUnread > 0 ? totalUnread : '';
+            badge.style.display = totalUnread > 0 ? 'flex' : 'none';
+        }
+    }
+
+    broadcastToMessageWindows(eventType, payload) {
+        this.openMessageWindows.forEach(window => {
+            if (window[eventType]) {
+                window[eventType](payload);
+            }
+        });
+    }
+
+    // === NOTIFICATION HANDLING ===
+
+    handleNotificationCount(payload) {
+        const { count } = payload;
+        const badge = document.getElementById('notification-badge');
+        if (badge) {
+            badge.textContent = count > 0 ? count : '';
+            badge.style.display = count > 0 ? 'flex' : 'none';
+        }
+    }
+
+    handleNewNotification(payload) {
+        const badge = document.getElementById('notification-badge');
+        if (badge) {
+            const currentCount = parseInt(badge.textContent) || 0;
+            badge.textContent = currentCount + 1;
+            badge.style.display = 'flex';
+            badge.classList.add('pulse');
+            setTimeout(() => badge.classList.remove('pulse'), 1000);
+        }
+
+        if (!window.location.pathname.includes('/notificationfeed')) {
+            this.showNotificationToast();
+        }
+    }
+
+    showNotificationToast() {
+        const existingToast = document.querySelector('.notification-toast');
+        if (existingToast) existingToast.remove();
+
+        const toast = document.createElement('div');
+        toast.className = 'notification-toast';
+        toast.innerHTML = `
+            <span class="toast_icon">🔔</span>
+            <span class="toast-text">New notification!</span>
+            <a href="/notificationfeed" class="toast-link">View</a>
+            <button class="toast-close">&times;<button>
+        `;
+
+        document.body.appendChild(toast);
+
+        toast.querySelector('.toast-close').addEventListener('click', () => toast.remove());
+
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }
+        }, 5000);
+    }
+
+    // === PRESENCE HANDLING ===
+
+    handlePresenceUpdate(payload) {
+        const { user_id, online, user_name, profile_pic } = payload;
+
+        const userElements = document.querySelectorAll(`[data-user-id="${user_id}"]`);
+        userElements.forEach(el => {
+            if (online) {
+                el.classList.add('online');
+                el.classList.remove('offline');
+            } else {
+                el.classList.add('offline');
+                el.classList.remove('online');
+            }
+        });
+    }
+
+    requestAllUsers() {
+        this.send({ type: 'get_all_users' });
+    }
+
+    requestOnlineUsers() {
+        this.send({ type: 'get_online_users' });
+    }
+
+    // === WEBSOCKET METHODS ===
+
+    send(message) {
+        if (this.isConnected && this.socket?.readyState === WebSocket.OPEN) {
+            this.socket.send(JSON.stringify(message));
+        } else {
+            this.pendingMessages.push(message);
+            console.log('Queued message:', message.type);
+        }
+    }
+
+    flushPendingMessages() {
+        while (this.pendingMessages.length > 0) {
+            const message = this.pendingMessages.shift();
+            this.send(message);
+        }
+    }
+
+    startPingInterval() {
+        this.stopPingInterval();
+        this.pingInterval = setInterval(() => {
+            if (this.isConnected && this.socket?.readyState === WebSocket.OPEN) {
+                this.send({ type: 'ping' });
+            }
+        }, 30000);
+    }
+
+    stopPingInterval() {
+        if (this.pingInterval) {
+            clearInterval(this.pingInterval);
+            this.pingInterval = null;
+        }
+    }
+
+    attemptReconnect() {
+        if (this.reconnectAttempts < this.maxReconnectAttempts) {
+            this.reconnectAttempts++;
+            const delay = this.reconnectDelay * Math.pow(1.5, this.reconnectAttempts - 1);
+            console.log(`Attempt reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay}ms...`);
+
+            setTimeout(() => {
+                if (this.userId) {
+                    this.connect(this.userId);
+                }
+            }, delay);
+        } else {
+            console.log('Max reconnect attempts reached');
+        }
+    }
+
+    // register a handler for specific message types
+    on(messageType, handler) {
+        if (!this.messageHandlers.has(messageType)) {
+            this.messageHandlers.set(messageType, []);
+        }
+        this.messageHandlers.get(messageType).push(handler);
+    }
+
+    off(messageType, handler) {
+        if (this.messageHandlers.has(messageType)) {
+            const handlers = this.messageHandlers.get(messageType).filter(h => h !== handler);
+            this.messageHandlers.set(messageType, handlers);
+        }
+    }
+
+    setCallback(name, callback) {
+        if (name in this.callbacks) {
+            this.callbacks[name] = callback;
+        }
+    }
+
+    triggerCallback(name, data) {
+        if (this.callbacks[name]) {
+            this.callbacks[name](data);
+        }
+    }
+
+    broadcastEvent(eventType, payload) {
+        const event = new CustomEvent('ws-' + eventType, { detail: payload });
+        window.dispatchEvent(event);
+    }
+
+    disconnect() {
+        this.stopPingInterval();
+        if (this.socket) {
+            this.socket.close();
+            this.socket = null;
+        }
+        this.isConnected = false;
+
+        this.openMessageWindows.forEach((window, userId) => {
+            window.destroy();
+        });
+        this.openMessageWindows.clear();
+    }
+}

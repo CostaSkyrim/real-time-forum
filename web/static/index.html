@@ -67,7 +67,10 @@
 
     <script src="/js/router.js"></script>
     <script src="/js/sendJsonReq.js"></script>
+    <script src="/js/WebSocket.js"></script>
+    <script src="/js/MessageWindow.js"></script>
     <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/initWebsocket.js"></script>
 
     <div id="active-user-id" data-value='{{.ActiveUserID}}' style="display: none;"></div>
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
@@ -100,8 +103,6 @@
         // Load scripts in correct order
         document.addEventListener('DOMContentLoaded', () => {
             const requiredScripts = [
-                '/js/WsNotification.js',
-                '/js/notification-init.js',
                 '/js/loadComponent.js'
             ];
 
