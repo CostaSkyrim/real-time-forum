@@ -16,18 +16,14 @@
 
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
     <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
-
-    <!-- Online Users Widget Script -->
-    <script src="/js/OnlineUsersWidget.js"></script>
-    <script src="/js/MessageWindow.js"></script>
 </head>
 
 <!-- Store JSON in data attributes (hidden divs) -->
 
 <body>
-        <script>
-            window.currentUserId = {{ .ActiveUser.ID }};
-        </script>
+    <script>
+        window.currentUserId = {{ .ActiveUser.ID}};
+    </script>
     <!-- loaded through script -->
     <div id="header-container"></div>
 
@@ -47,7 +43,7 @@
                 <div id="profileImageWrapper" class="upload-wrapper">
                     <img id="profileImage" class="upload-wrapper" alt="User Profile Picture" />
                     {{ if eq .User.UserName .ActiveUsername}}
-                        <div class="hover-message">Upload Image</div>
+                    <div class="hover-message">Upload Image</div>
                     {{ end }}
                 </div>
 
@@ -63,11 +59,11 @@
                     const profilePic = "{{.User.ProfilePic}}";
                     if (profilePic && profilePic !== "<nil>" && profilePic !== "null" && profilePic !== "undefined") {
                         const postImg = document.getElementById("profileImage");
-                        
-                        
-                        if (profilePic.includes("http") == false){
+
+
+                        if (profilePic.includes("http") == false) {
                             postImg.src = "/image/" + profilePic;
-                        }else{
+                        } else {
                             postImg.src = profilePic;
                         }
                         console.log()
@@ -78,87 +74,87 @@
                 </script>
                 <h1>
                     {{ if eq .User.Role 2}}
-                        Mod
+                    Mod
                     {{ end }}
                     {{ if eq .User.Role 3}}
-                        Admin
+                    Admin
                     {{ end }}
                     {{.User.UserName}}
                 </h1>
                 {{if eq .User.Banned 1}}
-                    <div style="color:rgb(255, 0, 0)">
-                        Banned by {{.User.BannedBy}} until {{.User.BanExpDate}} for {{.User.BanReason}}
-                    </div>
+                <div style="color:rgb(255, 0, 0)">
+                    Banned by {{.User.BannedBy}} until {{.User.BanExpDate}} for {{.User.BanReason}}
+                </div>
                 {{end}}
 
 
                 {{ if eq .User.UserName .ActiveUsername}}
-                    {{ if eq .User.Role 1}}
-                        <button id="sendButtonModRequest" style="width: 100px;" class="cnf-btn">Moderator Request</button>
-                    {{ end }}
+                {{ if eq .User.Role 1}}
+                <button id="sendButtonModRequest" style="width: 100px;" class="cnf-btn">Moderator Request</button>
+                {{ end }}
                 {{ end }}
 
                 {{ if gt .ActiveUserRole 1 }}
-                    {{if eq .User.Role 1}}
-                        {{if eq .User.Banned 0}}
-                            <div id="banButtonWrapper" style="display: inline-block; position: relative;">
-                                <button data-value="{{ .User.UserName }}" id="banButton" style="width: 100px;">Ban User</button>
-                                <div id="confirmCancelWrapper" style="display: none;">
-                                    <button id="confirmBanBtn" disabled style="width: 100px; margin-right: 5px;">Confirm
-                                        Ban</button>
-                                    <button id="cancelBanBtn" style="width: 100px;">Cancel</button>
-                                </div>
-                            </div>
+                {{if eq .User.Role 1}}
+                {{if eq .User.Banned 0}}
+                <div id="banButtonWrapper" style="display: inline-block; position: relative;">
+                    <button data-value="{{ .User.UserName }}" id="banButton" style="width: 100px;">Ban User</button>
+                    <div id="confirmCancelWrapper" style="display: none;">
+                        <button id="confirmBanBtn" disabled style="width: 100px; margin-right: 5px;">Confirm
+                            Ban</button>
+                        <button id="cancelBanBtn" style="width: 100px;">Cancel</button>
+                    </div>
+                </div>
 
-                            <!-- Ban Options Container (initially hidden) -->
-                            <div id="banOptions" style="display: none; margin-left: 15px;margin-top: 5px;">
-                                <p>Ban Duration (In Days):</p>
-                                <button class="ban-option" data-days="1">1</button>
-                                <button class="ban-option" data-days="5">5</button>
-                                <button class="ban-option" data-days="30">30</button>
-                                <button class="ban-option" data-days="0">Permanent</button>
-                                <button class="ban-option" id="customBanBtn" data-days="custom">Custom</button>
-                                <input type="number" id="customBanInput" placeholder="Days" style="width: 60px;" />
-                            </div>
+                <!-- Ban Options Container (initially hidden) -->
+                <div id="banOptions" style="display: none; margin-left: 15px;margin-top: 5px;">
+                    <p>Ban Duration (In Days):</p>
+                    <button class="ban-option" data-days="1">1</button>
+                    <button class="ban-option" data-days="5">5</button>
+                    <button class="ban-option" data-days="30">30</button>
+                    <button class="ban-option" data-days="0">Permanent</button>
+                    <button class="ban-option" id="customBanBtn" data-days="custom">Custom</button>
+                    <input type="number" id="customBanInput" placeholder="Days" style="width: 60px;" />
+                </div>
 
-                            <!-- Ban Reason Options (initially hidden) -->
-                            <div id="banReasons" style="display: none; margin-left: 15px;margin-top: 5px; ">
-                                <p>Select Reason:</p>
-                                <br>
-                                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                                    <button class="ban-reason" data-reason="Spam">Spam</button>
-                                    <button class="ban-reason" data-reason="Harassment">Harassment</button>
-                                    <button class="ban-reason" data-reason="HateSpeech">HateSpeech</button>
-                                    <button class="ban-reason" data-reason="Impersonation">Impersonation</button>
-                                    <button class="ban-reason" data-reason="Trolling">Trolling</button>
-                                    <button class="ban-reason" data-reason="Inappropriate">Inappropriate</button>
-                                    <button class="ban-reason" data-reason="Scam">Scam</button>
-                                    <button class="ban-reason" data-reason="Abuse">Abuse</button>
-                                </div>
-                            </div>
+                <!-- Ban Reason Options (initially hidden) -->
+                <div id="banReasons" style="display: none; margin-left: 15px;margin-top: 5px; ">
+                    <p>Select Reason:</p>
+                    <br>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                        <button class="ban-reason" data-reason="Spam">Spam</button>
+                        <button class="ban-reason" data-reason="Harassment">Harassment</button>
+                        <button class="ban-reason" data-reason="HateSpeech">HateSpeech</button>
+                        <button class="ban-reason" data-reason="Impersonation">Impersonation</button>
+                        <button class="ban-reason" data-reason="Trolling">Trolling</button>
+                        <button class="ban-reason" data-reason="Inappropriate">Inappropriate</button>
+                        <button class="ban-reason" data-reason="Scam">Scam</button>
+                        <button class="ban-reason" data-reason="Abuse">Abuse</button>
+                    </div>
+                </div>
 
-                        {{end}}
-                    {{end}}
+                {{end}}
+                {{end}}
 
-                    {{if eq .User.Role 1}}
-                        {{if eq .User.Banned 1}}
-                            <button data-value="{{ .User.UserName }}" id="unbanButton" style="width: 100px; margin-top:10px">Unban
-                                User</button>
-                        {{end}}
-                    {{end}}
-                    {{ if eq .User.Role 1 }}
-                        {{ if eq .ActiveUserRole 3 }}
-                            <br>
-                            <br>
-                            <button data-value="{{ .User.UserName }}" id="promoteUser" style="width: 100px;">Promote to
-                                Moderator</button>
-                        {{ end }}
-                    {{ end }}
-                    {{ if eq .ActiveUserRole 3 }}
-                        {{ if eq .User.Role 2 }}
-                        <button data-value="{{ .User.UserName }}" id="demoteMod" style="width: 100px;">Demote to User</button>
-                        {{ end }}
-                    {{end}}
+                {{if eq .User.Role 1}}
+                {{if eq .User.Banned 1}}
+                <button data-value="{{ .User.UserName }}" id="unbanButton" style="width: 100px; margin-top:10px">Unban
+                    User</button>
+                {{end}}
+                {{end}}
+                {{ if eq .User.Role 1 }}
+                {{ if eq .ActiveUserRole 3 }}
+                <br>
+                <br>
+                <button data-value="{{ .User.UserName }}" id="promoteUser" style="width: 100px;">Promote to
+                    Moderator</button>
+                {{ end }}
+                {{ end }}
+                {{ if eq .ActiveUserRole 3 }}
+                {{ if eq .User.Role 2 }}
+                <button data-value="{{ .User.UserName }}" id="demoteMod" style="width: 100px;">Demote to User</button>
+                {{ end }}
+                {{end}}
                 {{ end }}
 
                 {{ if eq .ActiveUserRole 3 }}
@@ -208,6 +204,9 @@
     <script src="/js/sendJsonReq.js"></script>
     <script src="/js/WsNotification.js" defer></script>
     <script src="/js/fixHeader.js" defer></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/MessageWindow.js"></script>
+
 </body>
 
 </html>

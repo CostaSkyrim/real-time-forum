@@ -17,18 +17,14 @@
 
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
     <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
-
-    <!-- Online Users Widget Script -->
-    <script src="/js/OnlineUsersWidget.js"></script>
-    <script src="/js/MessageWindow.js"></script>
 </head>
 
 
 
 <body>
-        <script>
-            window.currentUserId = {{ .ActiveUser.ID }};
-        </script>
+    <script>
+        window.currentUserId = {{ .ActiveUser.ID}};
+    </script>
     <!-- loaded through script -->
     <div id="header-container"></div>
 
@@ -81,6 +77,9 @@
     <script src="/js/sendJsonReq.js"></script>
     <script src="/js/WsNotification.js" defer></script>
     <script src="/js/fixHeader.js" defer></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/MessageWindow.js"></script>
+
 </body>
 
 </html>

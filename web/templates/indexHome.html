@@ -16,11 +16,6 @@
 
     <div id="active-user-role" data-value='{{.ActiveUserRole}}' style="display: none;"></div>
     <div id="active-user-name" data-value='{{.ActiveUsername}}' style="display: none;"></div>
-
-    {{ if .IsLoggedIn }}
-    <script src="/js/OnlineUsersWidget.js"></script>
-    <script src="/js/MessageWindow.js"></script>
-    {{ end }}
 </head>
 
 <body style="padding-top: 60px;">
@@ -111,6 +106,10 @@
     <script src="/js/WsNotification.js" defer></script>
     <script src="/js/IndexHomeScript.js" defer></script>
     <script src="/js/fixHeader.js" defer></script>
+    {{ if .IsLoggedIn }}
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/MessageWindow.js"></script>
+    {{ end }}
 </body>
 
 
