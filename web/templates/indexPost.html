@@ -20,10 +20,6 @@
     <div id="post-data" data-json='{{.JsonMainPost}}' style="display: none;"></div>
     <div id="commentPostId" data-post-id='{{.PostId}}' style="display: none;"></div>
     <div id="comments-data" data-json='{{.JsonComments}}' style="display: none;"></div>
-
-    <!-- Online Users Widget Script -->
-    <script src="/js/OnlineUsersWidget.js"></script>
-    <script src="/js/MessageWindow.js"></script>
 </head>
 
 <!-- Store JSON in data attributes (hidden divs) -->
@@ -32,9 +28,9 @@
 
 
 <body>
-        <script>
-            window.currentUserId = {{ .ActiveUser.ID }};
-        </script>
+    <script>
+        window.currentUserId = {{ .ActiveUser.ID}};
+    </script>
     <!-- Store the IsLoggedIn value in a hidden element or data attribute -->
     <div id="auth-status" data-logged-in="{{ .IsLoggedIn }}"></div>
 
@@ -104,6 +100,11 @@
     <script defer src="/js/loadComponent.js"></script>
     <script defer src="/js/WsNotification.js" defer></script>
     <script defer src="/js/IndexPostScript.js" defer></script>
+    {{ if .IsLoggedIn }}
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/MessageWindow.js"></script>
+    {{ end }}
+
 
 
     <script>
@@ -113,7 +114,7 @@
         if (window.location.href.includes(urltitle) == false) {
             const nextURL = (window.location.href + urltitle);
             const nextTitle = 'My new page title';
-            const nextState = { additionalInformation: 'Updated the URL with JS' };
+            const nextState = {additionalInformation: 'Updated the URL with JS'};
 
             // This will create a new entry in the browser's history, without reloading
             window.history.pushState(nextState, nextTitle, nextURL);
