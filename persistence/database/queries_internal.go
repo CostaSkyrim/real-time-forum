@@ -865,35 +865,35 @@ const (
 const (
 	MARK_USER_ONLINE = `
     UPDATE User
-    SET last_seen = ?, is_online = TRUE
-    WHERE id = ?`
+    SET LastSeen = ?, IsOnline = TRUE
+    WHERE Id = ?`
 
 	MARK_USER_OFFLINE = `
     UPDATE User
-    SET last_seen = ?, is_online = FALSE
-    WHERE id = ?`
+    SET LastSeen = ?, IsOnline = FALSE
+    WHERE Id = ?`
 
 	GET_USER_PRESENCE = `
-    SELECT id, user_name, profile_pic, is_online, last_seen
+    SELECT Id, UserName, ProfilePic, IsOnline, LastSeen
     FROM User
-    WHERE id = ? AND removed = 0 AND deleted = 0`
+    WHERE Id = ? AND Removed = 0 AND Deleted = 0`
 
 	GET_ONLINE_USERS = `
-    SELECT id, user_name, profile_pic, is_online, last_seen
+    SELECT Id, UserName, ProfilePic, IsOnline, LastSeen
     FROM User
-    WHERE is_online = TRUE AND removed = 0 AND deleted = 0
-    ORDER BY user_name ASC`
+    WHERE IsOnline = TRUE AND Removed = 0 AND Deleted = 0
+    ORDER BY UserName ASC`
 
 	GET_ALL_USERS_WITH_PRESENCE = `
-    SELECT id, user_name, profile_pic, is_online, last_seen
+    SELECT Id, UserName, ProfilePic, IsOnline, LastSeen
     FROM User
-    WHERE removed = 0 AND deleted  = 0
-    ORDER BY user_name ASC`
+    WHERE Removed = 0 AND Deleted  = 0
+    ORDER BY UserName ASC`
 
 	UPDATE_USER_LAST_SEEN = `
     UPDATE User
-    SET last_seen = ?
-    WHERE id = ?`
+    SET LastSeen = ?
+    WHERE Id = ?`
 )
 
 // USER SESSION
@@ -933,7 +933,7 @@ const (
 		pm.sender_id,
 		pm.content,
 		pm.timestamp,
-		u.user_name as sender_name
+		u.UserName as sender_name
 	FROM private_messages pm
 	JOIN User u ON pm.sender_id = u.Id
 	WHERE pm.receiver_id = ? AND pm.is_read = FALSE
@@ -963,22 +963,55 @@ const (
 	LIMIT ? OFFSET ?`
 
 	GET_CONVERSATION_LIST = `
-	SELECT
-		CASE
-			WHEN pm.sender_id = ? THEN pm.receiver_id
-			ELSE pm.sender_id
-		END as other_user_id,
-		u.UserName,
-		pm.content,
-		SUM(CASE WHEN pm.receiver_id = ? AND pm.is_read = FALSE THEN 1 ELSE 0 END) as unread_count,
-		MAX(pm.timestamp) as last_message_time
-	FROM private_messages pm
-	JOIN User u ON (CASE
-		WHEN pm.sender_id = ? THEN pm.receiver_id
-		ELSE pm.sender_id
-	END) = u.Id
-	WHERE pm.sender_id = ? OR pm.receiver_id = ?
-	GROUP BY other_user_id
-	ORDER BY last_message_time DESC
-	LIMIT ? OFFSET ?`
+	WITH
+    -- Get all conversation partners
+    partner AS (
+        SELECT DISTINCT
+            CASE
+                WHEN sender_id = ? THEN receiver_id
+                ELSE sender_id
+            END AS user_id
+        FROM private_messages
+        WHERE ? IN (sender_id, receiver_id)
+    ),
+    -- Get latest message per conversation
+    latest_messages AS (
+        SELECT DISTINCT
+            CASE
+                WHEN sender_id = ? THEN receiver_id
+                ELSE sender_id
+            END AS user_id,
+            FIRST_VALUE(content) OVER w AS last_message,
+            FIRST_VALUE(timestamp) OVER w AS last_message_time
+        FROM private_messages
+        WHERE ? IN (sender_id, receiver_id)
+        WINDOW w AS (PARTITION BY
+            CASE
+                WHEN sender_id = ? THEN receiver_id
+                ELSE sender_id
+            END
+            ORDER BY timestamp DESC
+            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUDED FOLLOWING)
+    ),
+    -- Count unread messages
+    unread AS (
+        SELECT
+            sender_id AS user_id,
+            COUNT(*) AS unread_count
+        FROM private_messages
+        WHERE receiver_id = ? AND is_read = FALSE
+        GROUP BY sender_id
+    )
+    SELECT
+        p.user_id,
+        u.UserName,
+        COALESCE(lm.last_message, '') AS last_message,
+        COALESCE(ur.unread_count, 0) AS unread_count,
+        COALESCE(lm.last_message_time, datetime('now')) AS last_message_time
+    FROM partner p
+    JOIN User u ON p.user_id = u.Id
+    LEFT JOIN latest_messages lm ON p.user_id = lm.user_id
+    LEFT JOIN unread ur ON p.user_id = ur.user_id
+    ORDER BY last_message_time DESC
+    LIMIT ? OFFSET ?`
 )

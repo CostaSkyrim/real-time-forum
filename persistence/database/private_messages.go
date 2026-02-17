@@ -24,7 +24,6 @@ func (db *DataBase) SavePrivateMessage(tx *sql.Tx, senderID, receiverID int64, c
 		time.Now(),
 		false,
 	)
-
 	if err != nil {
 		log.Printf("SavePrivateMessage error: %v", err)
 		return 0, fmt.Errorf(errorMsg, err)
@@ -51,7 +50,6 @@ func (db *DataBase) GetUnreadMessages(userID int64) ([]map[string]any, error) {
 		GET_UNREAD_MESSAGES,
 		userID,
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf(errorMsg, err)
 	}
@@ -96,7 +94,6 @@ func (db *DataBase) MarkMessageAsRead(tx *sql.Tx, messageID int64) error {
 		MARK_MESSAGE_READ,
 		messageID,
 	)
-
 	if err != nil {
 		return fmt.Errorf(errorMsg, err)
 	}
@@ -120,7 +117,6 @@ func (db *DataBase) GetConversation(user1ID, user2ID int64, limit, offset int) (
 		limit,
 		offset,
 	)
-
 	if err != nil {
 		log.Printf("GetConversation query error: %v", err)
 		return nil, fmt.Errorf(errorMsg, err)
@@ -183,10 +179,13 @@ func (db *DataBase) GetConversationList(userID int64, limit, offset int) ([]map[
 		GET_CONVERSATION_LIST,
 		userID,
 		userID,
+		userID,
+		userID,
+		userID,
+		userID,
 		limit,
 		offset,
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf(errorMsg, err)
 	}
