@@ -156,12 +156,9 @@ func SetHandlers(db *database.DataBase) *http.ServeMux {
 		makeEndpoint("/commentlist", 20, 20, GUEST, GetCommentListHandler, ALLOWBANNED),
 		makeEndpoint("/notificationlist", 20, 20, USER, GetNotificationListHandler, ALLOWBANNED),
 
-		// Notifications
-		makeEndpoint("/ws/notifications", 10, 20, USER, NotificationWebSocketHandler, ALLOWBANNED),
+		// Notifications and Messaging
+		makeEndpoint("/ws", 10, 20, USER, WebSocketHandler, ALLOWBANNED),
 		makeEndpoint("/notificationseen", 10, 20, USER, NotificationsSeenHandler, ALLOWBANNED),
-
-		// Messaging
-		makeEndpoint("/ws/messages", 10, 20, USER, WebSocketHandler, ALLOWBANNED),
 
 		// Mod actions
 		makeEndpoint("/banuser", 100, 20, MOD, BanUserHandler, BLOCKBANNED),

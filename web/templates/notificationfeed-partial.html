@@ -18,13 +18,8 @@
     // Update window.currentUserId for the SPA
     window.currentUserId = {{ .ActiveUser.ID }};
     
-    // Re-initialize Message WebSocket for the new user context
-    if (window.MessageWebSocketInitializer) {
-        window.MessageWebSocketInitializer.reinit();
-    }
-    
-    // Initialize page if function exists
-    if (window.initializePage) {
-        window.initializePage();
+    // Initialize notifications page
+    if (window.NotificationsPage) {
+        new window.NotificationsPage();
     }
 </script>

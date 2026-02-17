@@ -266,3 +266,108 @@
         margin-right: 0;
     }
 }
+
+/* Connection indicator */
+.connection-status {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    z-index: 10000;
+}
+
+.connection-status.connected {
+    background-color: #4caf50;
+    box-shadow: 0 0 10px #4caf50;
+}
+
+.connection-status.disconnected {
+    background-color: #f44336;
+    box-shadow: 0 0 10px #f44336;
+}
+
+/* Global unread badge */
+.unread-badge-global {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    background-color: #ff4444;
+    color: white;
+    border-radius: 50%;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 9999;
+}
+
+/* Typing indicator animation */
+.typing-indicator {
+    display: flex;
+    align-items: center;
+    padding: 10px;
+    font-size: 12px;
+    color: #666;
+}
+
+.typing-indicator span {
+    height: 8px;
+    width: 8px;
+    background-color: #666;
+    border-radius: 50%;
+    display: inline-block;
+    margin: 0 2px;
+    animation: typing 1.4s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes typing {
+    0%, 60%, 100% {
+        transform: translateY(0);
+    }
+    30% {
+        transform: translateY(-10px);
+    }
+}
+
+/* Priority boost animation */
+.priority-boost {
+    animation: boost 2s ease-in-out;
+}
+
+@keyframes boost {
+    0% {
+        background-color: transparent;
+    }
+    30% {
+        background-color: rgba(255, 215, 0, 0.3);
+    }
+    100% {
+        background-color: transparent;
+    }
+}
+
+/* Pulse animation for notifications */
+.pulse {
+    animation: pulse 1s ease-in-out;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+    }
+}

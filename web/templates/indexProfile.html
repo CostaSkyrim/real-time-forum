@@ -202,10 +202,14 @@
 
     <script src="/js/loadComponent.js"></script>
     <script src="/js/sendJsonReq.js"></script>
-    <script src="/js/WsNotification.js" defer></script>
     <script src="/js/fixHeader.js" defer></script>
-    <script src="/js/OnlineUsersWidget.js"></script>
+    {{ if .IsLoggedIn }}
+    <script src="/js/WebSocket.js"></script>
     <script src="/js/MessageWindow.js"></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/initWebsocket.js"></script>
+
+    {{ end }}
 
 </body>
 

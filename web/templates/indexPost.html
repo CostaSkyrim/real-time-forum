@@ -98,11 +98,13 @@
     <script defer src="/js/ShowPost.js"></script>
     <script defer src="/js/sendJsonReq.js"></script>
     <script defer src="/js/loadComponent.js"></script>
-    <script defer src="/js/WsNotification.js" defer></script>
     <script defer src="/js/IndexPostScript.js" defer></script>
     {{ if .IsLoggedIn }}
-    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/WebSocket.js"></script>
     <script src="/js/MessageWindow.js"></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/initWebsocket.js"></script>
+
     {{ end }}
 
 
