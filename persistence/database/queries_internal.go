@@ -991,7 +991,7 @@ const (
                 ELSE sender_id
             END
             ORDER BY timestamp DESC
-            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUDED FOLLOWING)
+            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
     ),
     -- Count unread messages
     unread AS (

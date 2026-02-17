@@ -543,7 +543,7 @@ func (h *Hub) processPrivateMessage(msg Message) {
 	}
 
 	// Save to database
-	messageID, err := h.messageRepo.SavePrivateMessage(msg.SenderID, int64(receiverID), content)
+	messageID, err := h.SavePrivateMessage(msg.SenderID, int64(receiverID), content)
 	if err != nil {
 		log.Printf("Error saving private messages: %v", err)
 		return
@@ -564,78 +564,33 @@ func (h *Hub) processPrivateMessage(msg Message) {
 		},
 	}
 
-	// Send receiver if online
-	if receiverClients, ok := h.clients[int64(receiverID)]; ok {
-		sentToAny := false
-		markedRead := false
-		for receiverClient := range receiverClients {
-			select {
-			case receiverClient.Send <- privateMsg:
-				sentToAny = true
-				// Mark as read since reciever is online
-				if !markedRead {
-					if err := h.messageRepo.MarkMessageAsRead(messageID); err != nil {
-						log.Printf("Failed to mark message %d as read: %v", messageID, err)
-					} else {
-						markedRead = true
-					}
-				}
-			default:
-				log.Printf("Receiver %d channel full", int64(receiverID))
-			}
-		}
-		if sentToAny {
-			// Update conversation list for receiver
-			go h.sendConversationList(int64(receiverID))
-
-			go h.SendUserListUpdate(int64(receiverID))
-
-			go h.SendUserPriorityBoost(int64(receiverID), msg.SenderID)
-		} else {
-			log.Printf("All receiver channels full, message unread")
-
-			// even if the channel is full, we still update unread counts
-			go func() {
-				conversations, _ := h.messageRepo.GetConversationList(int64(receiverID), 100, 0)
-				for _, conv := range conversations {
-					if userID, ok := conv["user_id"].(int64); ok && userID == msg.SenderID {
-						if unreadCount, ok := conv["unread_count"].(int64); ok {
-							h.SendUnreadCountUpdate(int64(receiverID), msg.SenderID, int(unreadCount))
-						}
-						break
-					}
-				}
-			}()
-		}
+	err = h.SendPrivateMessage(int64(receiverID), privateMsg)
+	if err != nil {
+		log.Printf("Failed to send message to receiver %d: %v", int64(receiverID), err)
 	} else {
-		log.Printf("User %d offline, message saved as unread", int64(receiverID))
+		h.messageRepo.MarkMessageAsRead(messageID)
+		go h.sendConversationList(int64(receiverID))
+		go h.SendUserListUpdate(int64(receiverID))
+		go h.SendUserPriorityBoost(int64(receiverID), msg.SenderID)
 	}
 
 	// Some acknowledgment to sender
-	if senderClients, ok := h.clients[msg.SenderID]; ok {
-		ackMsg := Message{
-			Type: MsgMessageSent,
-			Payload: MessageSentPayload{
-				MessageID:  messageID,
-				ReceiverID: int64(receiverID),
-				Status:     "sent",
-				Timestamp:  time.Now(),
-			},
-		}
-
-		for senderClient := range senderClients {
-			select {
-			case senderClient.Send <- ackMsg:
-			default:
-				log.Printf("Sender %d channel full, skipping ack", msg.SenderID)
-			}
-		}
-
-		// Update conversation list for sender
-		go h.sendConversationList(msg.SenderID)
-
-		go h.SendUserListUpdate(msg.SenderID)
+	ackMsg := Message{
+		Type: MsgMessageSent,
+		Payload: MessageSentPayload{
+			MessageID:  messageID,
+			ReceiverID: int64(receiverID),
+			Status:     "sent",
+			Timestamp:  time.Now(),
+		},
 	}
+
+	h.SendPrivateMessage(msg.SenderID, ackMsg)
+
+	// Update conversation list for sender
+	go h.sendConversationList(msg.SenderID)
+
+	go h.SendUserListUpdate(msg.SenderID)
 }
 
 func (h *Hub) sendConversationList(userID int64) {

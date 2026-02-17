@@ -396,7 +396,7 @@ class MessageWindow {
         // Try WebSocket first
         if (this.wsConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
             const msgData = {
-                type: 'message',
+                type: 'private_message',
                 payload: {
                     receiver_id: this.userId,
                     content: messageText

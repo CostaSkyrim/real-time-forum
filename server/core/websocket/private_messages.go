@@ -1,6 +1,7 @@
 package websocket
 
 import (
+	"fmt"
 	"log"
 
 	"forum/common/custom_errs"
@@ -20,8 +21,8 @@ func (h *Hub) SendPrivateMessage(receiverID int64, msg Message) error {
 	defer h.mutex.RUnlock()
 
 	clients, ok := h.clients[receiverID]
-	if !ok {
-		return nil
+	if !ok || len(clients) == 0 {
+		return fmt.Errorf("user %d has no active connections", receiverID)
 	}
 
 	var sentToAny bool
@@ -31,6 +32,7 @@ func (h *Hub) SendPrivateMessage(receiverID int64, msg Message) error {
 		select {
 		case client.Send <- msg:
 			sentToAny = true
+			log.Printf("Sent private message to user %d", receiverID)
 		default:
 			log.Printf("Client %d channel full, message stays unread", receiverID)
 			lastErr = custom_errs.ErrChannelFull
