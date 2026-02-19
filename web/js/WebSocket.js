@@ -1,4 +1,4 @@
-class WebSocket {
+class WebSocketClient {
     constructor() {
         this.socket = null;
         this.isConnected = false;
@@ -33,9 +33,12 @@ class WebSocket {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         console.log('🔌 Connecting unified Websocket for user:', userId);
         const wsUrl = `${protocol}//${window.location.host}/ws?user_id=${userId}`;
+        console.log('WebSocket URL:', wsUrl);
 
         try {
-            this.socket = new WebSocket(wsUrl);
+            console.log('Creating new WebSocket instance...');
+            this.socket = new window.WebSocket(wsUrl);
+            console.log('WebSocket instance created, readyState:', this.socket.readyState); // 0 = CONNECTING
             this.setupSocketHandlers();
         } catch (error) {
             console.error('Failed to create websocket:', error);
@@ -44,33 +47,40 @@ class WebSocket {
     }
 
     setupSocketHandlers() {
+        console.log('Setting up socket handlers, current readyState:', this.socket.readyState);
+        
         this.socket.onopen = () => {
-            console.log('Websocket connected');
+            console.log('✅✅✅ WebSocket OPEN event fired! readyState:', this.socket.readyState); // Should be 1
+            console.log('Websocket connected successfully');
             this.isConnected = true;
             this.reconnectAttempts = 0;
 
+            console.log('Sending auth message...');
             this.send({
                 type: 'auth',
                 payload: { user_id: this.userId }
             });
 
+            console.log('Flushing pending messages...');
             this.flushPendingMessages();
             this.startPingInterval();
-            this.triggerCallback('onConnectionChange', { status: 'connected '});
+            this.triggerCallback('onConnectionChange', { status: 'connected' });
         };
 
         this.socket.onmessage = (event) => {
+            console.log('📨 RAW message received:', event.data.substring(0, 100) + '...'); // Log first 100 chars
             try {
                 const message = JSON.parse(event.data);
-                console.log('📨 Received:', message.type, message);
+                console.log('📨 Parsed message - Type:', message.type, 'Payload:', message.payload);
                 this.handleMessage(message);
             } catch (error) {
-                console.error('Failed to parse Websocket message:', error);
+                console.error('Failed to parse Websocket message:', error, 'Raw data:', event.data);
             }
         };
 
-        this.socket.onclose = () => {
-            console.log('Websocket diconnected');
+        this.socket.onclose = (event) => {
+            console.log('❌ WebSocket CLOSE event fired! Code:', event.code, 'Reason:', event.reason, 'Was clean:', event.wasClean);
+            console.log('Websocket disconnected');
             this.isConnected = false;
             this.stopPingInterval();
             this.attemptReconnect();
@@ -78,7 +88,8 @@ class WebSocket {
         };
 
         this.socket.onerror = (error) => {
-            console.error('Websocket error:', error);
+            console.error('❌ WebSocket ERROR event:', error);
+            console.log('Socket state at error:', this.socket.readyState);
         };
     }
     
@@ -401,7 +412,7 @@ class WebSocket {
     // === WEBSOCKET METHODS ===
 
     send(message) {
-        if (this.isConnected && this.socket?.readyState === WebSocket.OPEN) {
+        if (this.isConnected && this.socket?.readyState === window.WebSocket.OPEN) {
             this.socket.send(JSON.stringify(message));
         } else {
             this.pendingMessages.push(message);

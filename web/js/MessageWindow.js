@@ -133,7 +133,7 @@ class MessageWindow {
         if (this.isLoading || !this.hasMore) return;
 
         this.isLoading = true;
-        console.log(`Loading more messages: offset=${this.messagesOffset}, limit=${this.messagesPerPage}`);
+        console.log(`Loading more messages: offset=${this.offset}, limit=${this.messagesPerPage}`);
 
         try {
             const response = await fetch(

@@ -2,31 +2,125 @@ console.log('OnlineUsersWidget.js script loaded');
 
 class OnlineUsersWidget {
     constructor(wsClient) {
+        console.log("Online users widget called with wsClient:", wsClient);
         this.wsClient = wsClient;
         this.users = [];
         this.container = null;
         this.filter = 'all'; // 'all' 'offline' 'online'
         this.searchTerm = '';
+        this.initialized = false;
+
+        // Render throttle
+        this.searchDebounceTimer = null;
+        this.pendingRender = false;
+        this.renderScheduled = false;
+
+        this.createWidgetUI();
         this.setupListeners();
     }
 
+    createWidgetUI() {
+        if (document.getElementById('online-users-sidebar')) {
+            this.container = document.getElementById('online-users-sidebar');
+            this.usersList = document.getElementById('online-users-list');
+            return;
+        }
+
+        // Create the widget HTML
+        const widgetHTML = `
+            <div id="online-users-sidebar" class="online-users-sidebar">
+                <div class="online-users-header">
+                    <h3>Users</h3>
+                    <div class="presence-filters">
+                        <button class="filter-btn active" data-filter="all">All</button>
+                        <button class="filter-btn" data-filter="online">Online</button>
+                        <button class="filter-btn" data-filter="offline">Offline</button>
+                    </div>
+                    <input type="text" class="presence-search" placeholder="Search users...">
+                </div>
+                <div class="online-users-container">
+                    <div class="online-users-scrollable">
+                        <ul class="online-users-list" id="online-users-list">
+                            <div class="online-users-empty">
+                                <div class="empty-icon">
+                                    <i class="fas fa-user-slash"></i>
+                                </div>
+                                <p>Loading users...</p>
+                            </div>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const rightBlock = document.getElementById('right-block-container');
+        if (rightBlock) {
+            const container = document.createElement('div');
+            container.innerHTML = widgetHTML;
+            rightBlock.appendChild(container.firstElementChild);
+            console.log('Widget HTML injected into right block');
+        } else {
+            console.log('Right block not found, appending to body');
+            const container = document.createElement('div');
+            container.innerHTML = widgetHTML;
+            document.body.appendChild(container.firstElementChild);
+        }
+
+        this.container = document.getElementById('online-users-sidebar');
+        this.usersList = document.getElementById('online-users-list');
+
+        this.injectCSS();
+        this.initialized = true;
+    }
+
+    injectCSS() {
+        if (!document.querySelector('link[href="/static/styleOnlineUsers.css"]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = '/static/styleOnlineUsers.css';
+            document.head.appendChild(link);
+            console.log('CSS injected');
+        }
+    }
+
     setupListeners() {
+        console.log("Setting up listeners with wsClient:", this.wsClient);
+        
         this.wsClient.on('user_list_update', (payload) => {
+            console.log("🔵 RECEIVED user_list_update:", payload);
             if (payload.users) {
+                console.log(`Received ${payload.users.length} users:`, payload.users);
                 this.users = payload.users;
-                this.render();
+                this.scheduleRender();
+            } else {
+                console.log("user_list_update payload has no users:", payload);
             }
         });
 
         this.wsClient.on('presence_update', (payload) => {
+            console.log("🟢 RECEIVED presence_update:", payload);
             this.handlePresenceUpdate(payload);
         });
 
         this.wsClient.on('priority-boost', (payload) => {
+            console.log("🟡 RECEIVED priority-boost:", payload);
             this.handlePriorityBoost(payload);
         });
 
-        this.wsClient.requestAllUsers();
+        // Set up connection change listener
+        this.wsClient.setCallback('onConnectionChange', (data) => {
+            console.log("🔌 Connection status changed:", data.status);
+            if (data.status === 'connected') {
+                console.log("WebSocket connected, requesting all users...");
+                this.wsClient.requestAllUsers();
+            }
+        });
+
+        // Also try immediately in case it's already connected
+        if (this.wsClient.isConnected) {
+            console.log("WebSocket already connected, requesting users immediately...");
+            this.wsClient.requestAllUsers();
+        }
     }
 
     // Handle individual presence change from WebSocket
@@ -44,7 +138,7 @@ class OnlineUsersWidget {
                 last_seen: payload.last_seen
             });
         }
-        this.render();
+        this.scheduleRender();
     }
 
     handlePriorityBoost(payload) {
@@ -52,7 +146,7 @@ class OnlineUsersWidget {
         if (index !== -1) {
             const user = this.users.splice(index, 1)[0];
             this.users.unshift(user);
-            this.render();
+            this.scheduleRender();
 
             setTimeout(() => {
                 const element = this.container.querySelector(`[data-user-id="${payload.user_id}"]`);
@@ -66,12 +160,38 @@ class OnlineUsersWidget {
 
     setFilter(filter) {
         this.filter = filter;
-        this.render();
+        this.scheduleRender();
+
+        const buttons = this.container?.querySelectorAll('.filter-btn');
+        buttons?.forEach(btn => {
+            if (btn.dataset.filter === filter) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
     }
 
-    setSearchTerm(filter) {
+    setSearchTerm(term) {
         this.searchTerm = term.toLowerCase();
-        this.render();
+        
+        if (this.searchDebounceTimer) {
+            clearTimeout(this.searchDebounceTimer);
+        }
+
+        this.searchDebounceTimer = setTimeout(() => {
+            this.scheduleRender();
+        }, 300);
+    }
+
+    scheduleRender() {
+        if (!this.renderScheduled) {
+            this.renderScheduled = true;
+            requestAnimationFrame(() => {
+                this.render();
+                this.renderScheduled = false;
+            });
+        }
     }
 
     getFilteredUsers() {
@@ -102,57 +222,83 @@ class OnlineUsersWidget {
         const filteredUsers = this.getFilteredUsers();
         const onlineCount = this.users.filter(u => u.online).length;
 
-        let html = `
-            <div class="presence-widget">
-                <div class="presence-header">
-                    <h3>Users <span class="user-count">(${this.users.length})</span></h3>
-                    <div class="presence-filters">
-                        <button class="filter-btn ${this.filter === 'all' ? 'active' : ''}" data-filter="all">All</button>
-                        <button class="filter-btn ${this.filter === 'online' ? 'active' : ''}" data-filter="online">Online (${onlineCount})</button>
-                        <button class="filter-btn ${this.filter === 'offline' ? 'active' : ''}" data-filter="offline">Offline</button>
-                    </div>
-                    <input type="text" class="presence-search" placeholder="Search users..." value="${this.escapeHtml(this.searchTerm)}">
-                </div>
-                <div class="presence-list">
-        `;
+        const header = this.container?.querySelector('.online-users-header h3');
 
-        if (filteredUsers.length === 0) {
-            html += '<div class="no-users">No users found</div>';
-        } else {
-            filteredUsers.forEach(user => {
-                html += this.createUserItem(user);
-            });
+        if (header) {
+            header.innerHTML = `Users (${this.users.length})`;
         }
 
-        html += `
+        if (filteredUsers.length === 0) {
+            this.usersList.innerHTML = `
+                <div class="online-users-empty">
+                    <div class="empty-icon">
+                        <i class="fas fa-user-slash"></i>
+                    </div>
+                    <p>No users found</p>
                 </div>
-            </div>
-        `;
-        
-        this.container.innerHTML = html;
+            `;
+            return;
+        }
 
-        // Attach event listeners
-        this.container.querySelectorAll('.filter-btn').forEach(btn => {
+        let html = '';
+        
+        const onlineUsers = filteredUsers.filter(u => u.online);
+        const offlineUsers = filteredUsers.filter(u => !u.online);
+
+        // Online section
+        if (onlineUsers.length > 0) {
+            html += '<div class="users-section online-section">';
+            html += `<div class="users-section-header">Online (${onlineUsers.length})</div>`;
+            onlineUsers.forEach(user => {
+                html += this.createUserItem(user, true);
+            });
+            html += '</div>';
+        }
+
+        // Offline section
+        if (offlineUsers.length > 0 && this.filter !== 'online') {
+            html += '<div class="users-section offline-section">';
+            html += `<div class="users-section-header">Offline (${offlineUsers.length})</div>`;
+            offlineUsers.forEach(user => {
+                html += this.createUserItem(user, false);
+            });
+            html += '</div>';
+        }
+
+        this.usersList.innerHTML = html;
+
+        this.attachClickListeners();
+    }
+
+    attachClickListeners() {
+        this.container?.querySelectorAll('.online-user-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                const userId = parseInt(item.dataset.userId);
+                // Don't allow clicking on self
+                if (userId === this.wsClient?.userId) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+                this.openMessageWindow(userId);
+            });
+        });
+
+        // Filter buttons
+        this.container?.querySelectorAll('.filter-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 this.setFilter(e.target.dataset.filter);
             });
         });
 
-        const searchInput = this.container.querySelector('.presence-search');
-        searchInput.addEventListener('input', (e) => {
-            this.setSearchTerm(e.target.value);
-        });
-
-        this.container.querySelectorAll('.user-item').forEach(item => {
-            item.addEventListener('click', (e) => {
-                if (!e.target.closest('.user-status')) {
-                    const userId = parseInt(item.dataset.userId);
-                    if (userId !== this.wsClient.userId) {
-                        this.openMessageWindow(userId);
-                    }
-                }
+        // Search input
+        const searchInput = this.container?.querySelector('.presence-search');
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                this.setSearchTerm(e.target.value);
             });
-        });
+        }
     }
 
     createUserItem(user) {
@@ -163,23 +309,25 @@ class OnlineUsersWidget {
             `Last seen ${this.formatLastSeen(user.last_seen)}` : '';
         
         return `
-            <div class="user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
+            <li class="online-user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
                  data-user-id="${user.id}">
                 <img src="/image/${user.profile_pic}" alt="${this.escapeHtml(user.user_name)}" 
-                     class="user-avatar"
+                     class="user-avatar-small"
                      onerror="this.src='/image/default_pfp.jpg'">
                 <div class="user-info">
                     <div class="user-name">
                         ${this.escapeHtml(user.user_name)}
                         ${isCurrentUser ? '<span class="user-badge">(you)</span>' : ''}
                     </div>
-                    <div class="user-status">
-                        <span class="status-dot ${statusClass}"></span>
-                        <span class="status-text">${statusText}</span>
-                        ${lastSeen ? `<span class="last-seen">${lastSeen}</span>` : ''}
+                    <div class="user-status-container">
+                        <div class="user-status">
+                            <span class="status-dot ${statusClass}"></span>
+                            <span class="status-text">${statusText}</span>
+                        </div>
+                        ${lastSeen ? `<div class="last-seen">${lastSeen}</div>` : ''}
                     </div>
                 </div>
-            </div>
+            </li>
         `;
     }
 
@@ -206,13 +354,10 @@ class OnlineUsersWidget {
         div.textContent = text;
         return div.innerHTML;
     }
-
-    mount(containerId) {
-        this.container = document.getElementById(containerId);
-        if (!this.container) {
-            console.error('Container not found:', containerId);
-            return;
+    
+    destroy() {
+        if (this.container) {
+            this.container.remove();
         }
-        this.render();
     }
 }

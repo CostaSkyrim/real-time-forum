@@ -13,7 +13,7 @@ function initializeWebSocket() {
         return;
     }
 
-    wsClient = new WebSocket();
+    wsClient = new WebSocketClient();
 
     wsClient.setCallback('onConnectionChange', (data) => {
         console.log('Connection status:', data.status);
@@ -31,10 +31,7 @@ function initializeWebSocket() {
 
     wsClient.connect(userId);
 
-    if (document.getElementById('presence-widget-container')) {
-        presenceWidget = new OnlineUsersWidget(wsClient);
-        presenceWidget.mount('presence-widget-container');
-    }
+    presenceWidget = new OnlineUsersWidget(wsClient);
 
     window.wsClient = wsClient;
     window.presenceWidget = presenceWidget;
