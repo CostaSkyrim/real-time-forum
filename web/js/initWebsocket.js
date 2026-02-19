@@ -2,9 +2,12 @@ let wsClient = null;
 let presenceWidget = null;
 
 function initializeWebSocket() {
-    const authStatus = document.getElementById('auth-status');
-    const userId = authStatus?.dataset.userId ? parseInt(authStatus.dataset.userId) : null;
+    const currentUser = document.getElementById('current-user');
+    const userId = currentUser?.dataset.userId ? parseInt(currentUser.dataset.userId) : null;
 
+    console.log("Current user element:", currentUser);
+    console.log("userId:", userId);
+    
     if (!userId || userId <= 0) {
         console.log('User not logged in, skipping WebSocket');
         return;
