@@ -17,6 +17,7 @@
 </head>
 
 <body>
+    <div id="current-user" data-user-id="{{ .ActiveUser.ID }}" style="display: none;"></div>
     <!-- Placeholder for Header -->
     <div id="header-container"></div>
 
@@ -49,7 +50,12 @@
     </div>
     <script src="/js/loadComponent.js"></script>
     <script src="/js/sendJsonReq.js" defer></script>
-    <script src="/js/WsNotification.js" defer></script>
+    {{ if .IsLoggedIn }}
+    <script src="/js/WebSocket.js"></script>
+    <script src="/js/MessageWindow.js"></script>
+    <script src="/js/OnlineUsersWidget.js"></script>
+    <script src="/js/initWebsocket.js"></script>
+    {{ end }}
     <script src="/js/fixHeader.js" defer></script>
 </body>
 
