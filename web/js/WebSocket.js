@@ -335,14 +335,27 @@ class WebSocketClient {
 
     // === NOTIFICATION HANDLING ===
 
-    handleNotificationCount(payload) {
-        const { count } = payload;
-        const badge = document.getElementById('notification-badge');
-        if (badge) {
-            badge.textContent = count > 0 ? count : '';
-            badge.style.display = count > 0 ? 'flex' : 'none';
-        }
-    }
+    // handleNotificationCount(payload) {
+    //     const { count } = payload;
+    //     const badge = document.getElementById('notification-badge');
+    //     if (badge) {
+    //         const currentCount = parseInt(badge.textContent) || 0;
+
+    //         if (count !== currentCount) {
+    //             if (count > 0) {
+    //                 badge.textContent = count;
+    //                 badge.style.display = 'flex';
+    //                 const button = document.getElementById('notifications-button');
+    //                 if (button) button.classList.add('notification-active');
+    //             } else {
+    //                 badge.textContent = '';
+    //                 badge.style.display = 'none';
+    //                 const button = document.getElementById('notifications-button');
+    //                 if (button) button.classList.remove('notification-active');
+    //             }
+    //         }
+    //     }
+    // }
 
     handleNewNotification(payload) {
         const badge = document.getElementById('notification-badge');

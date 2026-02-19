@@ -1,3 +1,5 @@
+let isInitialLoad = true;
+
 function refreshNotifications(notifications) {
 
     const notificationsSection = document.getElementById("notification-container");
@@ -127,33 +129,71 @@ function setupNotificationBadge() {
         button.addEventListener('click', function() {
             if (badge.textContent && badge.textContent !== '') {
                 // mark all as seen
-                const unseenNotifs = Array.from(document.querySelectorAll('.notification:has(.new-notification)'))
-                    .map(el => parseInt(el.dataset.notificationId))
-                    .filter(id => !isNaN(id));
+                const unseenNotifs = Array.from(document.querySelectorAll('.notification .new-notification'))
+                    .map(el => {
+                        const notifElement = el.closest('.notification');
+                        return notifElement ? parseInt(notifElement.dataset.notificationId) : null;
+                    })
+                    .filter(id => id !== null && !isNaN(id));
                 
                 if (unseenNotifs.length > 0) {
                     markNotificationAsSeen(unseenNotifs);
                 }
-
-                badge.textContent = '';
-                badge.style.display = 'none';
-                button.classList.remove('notification-active');
             }
         });
     }
 }
 
-function initializePage() {
-    const waitForWebSocket = () => {
-        if (typeof initializeNotificationWebSocket === 'function') {
-            initializeNotificationWebSocket();
-            initializePageContent();
-        } else {
-            setTimeout(waitForWebSocket, 100);
-        }
-    };
+window.addEventListener('ws-new-notification', (event) => {
+    window.nextNotifPage = 1;
+    window.stopLoadingNotifications = false;
 
-    waitForWebSocket();
+    fetchNotifs(15, 0)
+        .then(notifications => {
+            refreshNotifications(notifications);
+
+            const badge = document.getElementById('notification-badge');
+            if (badge && badge.style.display === 'flex') {
+                badge.classList.add('new-pulse');
+                setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+            }
+        })
+        .catch(error => {
+            console.error('Failed to refresh notifications:', error);
+        });
+});
+
+window.addEventListener('ws-notification-count', (event) => {
+    console.log('Notification count update from server:', event.detail);
+    const { count } = event.detail;
+    const badge = document.getElementById('notification-badge');
+    const button = document.getElementById('notifications-button');
+    
+    if (badge) {
+        if (count > 0) {
+            const previousCount = parseInt(badge.textContent) || 0;
+
+            badge.textContent = count;
+            badge.style.display = 'flex';
+            badge.classList.remove('no-animation');
+
+            if (count > previousCount && !isInitialLoad) {
+                badge.classList.add('new-pulse');
+                setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+            }
+            if (button) button.classList.add('notification-active');
+        } else {
+            badge.textContent = '';
+            badge.style.display = 'none';
+            if (button) button.classList.remove('notification-active');
+        }
+    }
+
+    isInitialLoad = false;
+});
+
+function initializePage() {
+    initializePageContent();
 }
 
 function initializePageContent() {
