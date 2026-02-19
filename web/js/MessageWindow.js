@@ -1,8 +1,10 @@
 console.log('MessageWindow.js script loaded');
 
+const openMessageWindows = {};
+
 class MessageWindow {
     constructor(userId, userName, wsClient) {
-        this.userId = userId;
+        this.userId = parseInt(userId, 10);
         this.userName = userName;
         this.wsClient = wsClient;
         this.windowId = `msg-window-${userId}`;
@@ -17,17 +19,23 @@ class MessageWindow {
         this.limit = 10;
         this.hasMore = true;
         this.isLoading = false;
+        this.scrollDebounceTimer = null;
     }
 
     // Create and inject the message window into the DOM
     create() {
-        if (document.getElementById(this.windowId)) return;
+        if (document.getElementById(this.windowId)) {
+            console.log(`Message window for ${this.userName} already exists`);
+            return;
+        }
 
         const windowHTML = `
             <div id="${this.windowId}" class="message-window">
                 <div class="message-window-header">
                     <span class="message-window-title">${this.escapeHtml(this.userName)}</span>
-                    <button class="message-window-close">&times;</button>
+                    <button class="message-window-close" data-user-id="${this.userId}">
+                        <i class="fas fa-times"></i>
+                    </button>
                 </div>
                 <div class="message-window-body">
                     <div class="message-list"></div>
@@ -40,9 +48,10 @@ class MessageWindow {
                         type="text" 
                         class="message-input" 
                         placeholder="Type a message..." 
+                        data-user-id="${this.userId}"
                     >
-                    <button class="message-send-btn">
-                        Send
+                    <button class="message-send-btn" data-user-id="${this.userId}">
+                        <i class="fas fa-paper-plane"></i>
                     </button>
                 </div>
             </div>
@@ -53,15 +62,27 @@ class MessageWindow {
         document.body.appendChild(container.firstElementChild);
 
         this.container = document.getElementById(this.windowId);
+        this.messagesBody = this.container.querySelector('.message-window-body');
         this.messagesList = this.container.querySelector('.message-list');
         this.messageInput = this.container.querySelector('.message-input');
         this.typingIndicator = this.container.querySelector('.typing-indicator');
         this.sendButton = this.container.querySelector('.message-send-btn');
 
+        this.injectCSS();
         // Attach event listeners
         this.attachEventListeners();
         // Load previous messages
         this.loadConversation();
+    }
+
+    injectCSS() {
+        if (!document.querySelector('link[href="/static/styleMessageWindow.css"]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = '/static/styleMessageWindow.css';
+            document.head.appendChild(link);
+            console.log('Message window CSS injected');
+        }
     }
 
     // Attach event listeners to message window
@@ -69,6 +90,7 @@ class MessageWindow {
         // Close button
         this.container.querySelector('.message-window-close').addEventListener('click', () => {
             this.wsClient.closeMessageWindow(this.userId);
+            delete openMessageWindows[this.userId];
         });
 
         // Send message
@@ -96,13 +118,20 @@ class MessageWindow {
             }, 1000);
         });
 
-        // Scroll event for loading more messages - attach to the scrollable container
-        const body = this.container.querySelector('.message-window-body');
-        body.addEventListener('scroll', () => {
-            if (body.scrollTop === 0 && this.hasMore && !this.isLoading) {
+        this.messagesBody.addEventListener('scroll', () => this.handleScroll());        
+    }
+
+    // Handle scrolling with debouncing
+    handleScroll() {
+        if (this.scrollDebounceTimer) {
+            clearTimeout(this.scrollDebounceTimer);
+        }
+
+        this.scrollDebounceTimer = setTimeout(() => {
+            if (this.messagesBody.scrollTop === 0 && this.hasMore && !this.isLoading) {
                 this.loadMoreMessages();
             }
-        });
+        }, 300);
     }
 
     async loadConversation() {
@@ -133,7 +162,7 @@ class MessageWindow {
         if (this.isLoading || !this.hasMore) return;
 
         this.isLoading = true;
-        console.log(`Loading more messages: offset=${this.offset}, limit=${this.messagesPerPage}`);
+        console.log(`Loading more messages: offset=${this.offset}, limit=${this.limit}`);
 
         try {
             const response = await fetch(
@@ -174,6 +203,14 @@ class MessageWindow {
         const content = this.messageInput.value.trim();
         if (!content) return;
 
+        const currentUserId = this.wsClient?.userId || this.getCurrentUserId();
+
+        if (!currentUserId) {
+            console.error('Cannot send message, no user ID');
+            alert('Please log in to send mesages');
+            return;
+        }
+
         const tempId = 'temp-' + Date.now();
         const tempMessage = {
             id: tempId,
@@ -201,27 +238,39 @@ class MessageWindow {
     }
 
     confirmMessageSent(messageId) {
-        const tempIndex = this.messages.findIndex(m => m.temp && m.id === 'temp-' + messageId);
+        const tempIndex = this.messages.findIndex(m => m.temp);
         if (tempIndex !== -1) {
             delete this.messages[tempIndex].temp;
             this.messages[tempIndex].id = messageId;
+            this.render();
         }
     }
 
     showTypingIndicator(isTyping) {
         this.otherUserTyping = isTyping;
-        this.typingIndicator.style.display = isTyping ? 'flex' : 'none';
+        if (this.typingIndicator) {
+            this.typingIndicator.style.display = isTyping ? 'flex' : 'none';
+        }
     }
 
     updateUnreadCount(count) {
         const title = this.container.querySelector('.message-window-title');
-        if (count > 0) {
-            title.innerHTML = `${this.escapeHtml(this.userName)} <span class="unread-badge">${count}</span>`;
+        if (title) {
+            if (count > 0) {
+                title.innerHTML = `${this.escapeHtml(this.userName)} <span class="unread-badge">${count}</span>`;
+            } else {
+                title.textContent = this.userName;
+            }
         }
     }
 
     render() {
         if (!this.messagesList) return;
+
+        if (this.messages.length === 0) {
+            this.messagesList.innerHTML = '<div class="empty-messages">No messages yet. Start the conversation!</div>';
+            return;
+        }
 
         this.messagesList.innerHTML = this.messages.map(msg => {
             const time = this.formatTime(msg.timestamp);
@@ -241,14 +290,17 @@ class MessageWindow {
 
     scrollToBottom() {
         setTimeout(() => {
-            const body = this.container.querySelector('.message-window-body');
-            body.scrollTop = body.scrollHeight;
+            if (this.messagesBody) {
+                this.messagesBody.scrollTop = this.messagesBody.scrollHeight;
+            }
         }, 0);
     }
 
     focus() {
-        this.container.style.zIndex = this.getNextZIndex();
-        this.messageInput.focus();
+        if (this.container) {
+            this.container.style.zIndex = this.getNextZIndex();
+            this.messageInput.focus();
+        }
     }
 
     destroy() {
@@ -267,6 +319,30 @@ class MessageWindow {
         return maxZ + 1;
     }
 
+    // Fallback method to get current user ID if wsClient doesn't have it
+    getCurrentUserId() {
+        // Check window.currentUserId first
+        if (window.currentUserId && window.currentUserId > 0) {
+            return window.currentUserId;
+        }
+        
+        // Check auth-status element
+        const authStatus = document.getElementById('auth-status');
+        if (authStatus && authStatus.dataset.userId) {
+            const id = parseInt(authStatus.dataset.userId);
+            if (id > 0) return id;
+        }
+        
+        // Check current-user element
+        const currentUser = document.getElementById('current-user');
+        if (currentUser && currentUser.dataset.userId) {
+            const id = parseInt(currentUser.dataset.userId);
+            if (id > 0) return id;
+        }
+        
+        return null;
+    }
+
     escapeHtml(text) {
         const div = document.createElement('div');
         div.textContent = text;
@@ -283,4 +359,39 @@ class MessageWindow {
         if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
         return date.toLocaleDateString();
     }
+}
+
+function openMessageWindow(userId, userName, wsClient) {
+    const intUserId = parseInt(userId, 10);
+
+    if (openMessageWindows[intUserId]) {
+        const existingWindow = openMessageWindows[intUserId];
+        existingWindow.focus();
+        return existingWindow;
+    }
+
+    const msgWindow = new MessageWindow(intUserId, userName, wsClient);
+    msgWindow.create();
+    openMessageWindows[intUserId] = msgWindow;
+
+    return msgWindow;
+}
+
+document.addEventListener('open-user-message', (event) => {
+    const { userId, userName } = event.detail;
+    console.log('Opening message window for:', userName, userId);
+
+    if (window.wsClient) {
+        window.wsClient.openMessageWindow(userId, userName);
+    } else {
+        console.error('Websocket client not available');
+    }
+});
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log('MessageWindow listener initialized');
+    });
+} else {
+    console.log('MessageWindow listener initialized (DOM loaded)');
 }

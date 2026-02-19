@@ -334,6 +334,15 @@ class OnlineUsersWidget {
     openMessageWindow(userId) {
         const user = this.users.find(u => u.id === userId);
         if (user) {
+            const event = new CustomEvent('open-user-message', {
+                detail: {
+                    userId: userId,
+                    userName: user.user_name,
+                    userProfile: user.profile_pic
+                }
+            });
+            document.dispatchEvent(event);
+
             this.wsClient.openMessageWindow(userId, user.user_name);
         }
     }
