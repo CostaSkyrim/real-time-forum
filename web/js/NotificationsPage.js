@@ -1,11 +1,15 @@
-let isInitialLoad = true;
+window.stopLoadingNotifications = false;
+let lastTriggerTimeNotifications = 0;
+window.nextNotifPage = 1;
+
+window._notificationsInitialLoad = true;
 
 function refreshNotifications(notifications) {
 
     const notificationsSection = document.getElementById("notification-container");
     if (!notificationsSection) return;
     
-    notificationsSection.innerHTML = ``
+    notificationsSection.innerHTML = '';
 
     if (!notifications || !Array.isArray(notifications) || notifications.length === 0) {
         notificationsSection.innerHTML = "<p class='no-notifications'>No notifications yet.</p>";
@@ -76,14 +80,38 @@ function markNotificationAsSeen(notificationIds) {
                     }
                 }
             });
+
+            const maxId = Math.max(...notificationIds);
+            const currentMax = parseInt(sessionStorage.getItem('lastSeenNotificationId')) || 0;
+            if (maxId > currentMax) {
+                sessionStorage.setItem('lastSeenNotificationId', maxId);
+            }
+            updateBadgeAfterSeen(notificationIds.length);
         }
     })
     .catch(error => console.error('Failed to mark notifs as seen:', error));
 }
 
-window.stopLoadingNotifications = false;
-let lastTriggerTimeNotifications = 0;
-window.nextNotifPage = 1;
+function updateBadgeAfterSeen(seenCount) {
+    const badge = document.getElementById('notification-badge');
+    if (!badge) return;
+
+    const currentCount = parseInt(badge.textContent) || 0;
+    const newCount = Math.max(0, currentCount - seenCount);
+
+    if (newCount === 0) {
+        badge.textContent = '';
+        badge.style.display = 'none';
+        badge.classList.remove('new-pulse', 'no-animation');
+
+        const button = document.getElementById('notifications-button');
+        if (button) {
+            button.classList.remove('notification-active');
+        }
+    } else {
+        badge.textContent = newCount;
+    }
+}
 
 function handleScrollNotification() {
     const now = Date.now();
@@ -126,7 +154,7 @@ function setupNotificationBadge() {
     const button = document.getElementById('notifications-button');
 
     if (badge && button) {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function(e) {
             if (badge.textContent && badge.textContent !== '') {
                 // mark all as seen
                 const unseenNotifs = Array.from(document.querySelectorAll('.notification .new-notification'))
@@ -134,8 +162,8 @@ function setupNotificationBadge() {
                         const notifElement = el.closest('.notification');
                         return notifElement ? parseInt(notifElement.dataset.notificationId) : null;
                     })
-                    .filter(id => id !== null && !isNaN(id));
-                
+                    .filter(id => id !== null && !isNaN(id));  
+
                 if (unseenNotifs.length > 0) {
                     markNotificationAsSeen(unseenNotifs);
                 }
@@ -144,52 +172,98 @@ function setupNotificationBadge() {
     }
 }
 
+function clearNotificationBadge() {
+    const badge = document.getElementById('notification-badge');
+    const button  = document.getElementById('notifications-button');
+
+    if (badge) {
+        badge.textContent = '';
+        badge.style.display = 'none';
+        badge.classList.remove('new-pulse', 'no-animation');
+    }
+
+    if (button) {
+        button.classList.remove('notification-active');
+    }
+}
+
+function restoreBadge() {
+    if (window.location.pathname.includes('/notificationfeed')) {
+        clearNotificationBadge();
+        return;
+    }
+
+    fetchNotifs(1, 0)
+        .then(notifications => {
+            const unreadCount = notifications.filter(n => !n.Seen).length;
+            const badge = document.getElementById('notification-badge');
+            const button = document.getElementById('notifications-button');
+
+            if (badge) {
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount;
+                    badge.style.display = 'flex';
+                    badge.style.alignItems = 'center';
+                    badge.style.justifyContent = 'center';
+                    badge.classList.remove('no-animation');
+
+                    if (button) {
+                        button.classList.add('notification-active');
+                    }
+                } else {
+                    badge.textContent = '';
+                    badge.style.display = 'none';
+                    badge.classList.remove('new-pulse', 'no-animation');
+
+                    if (button) {
+                        button.classList.remove('notification-active');
+                    }
+                }
+            }
+        })
+        .catch(error => console.error('Failed to restore badge state:', error));
+}
+
 window.addEventListener('ws-new-notification', (event) => {
     window.nextNotifPage = 1;
     window.stopLoadingNotifications = false;
+    const notifPage = window.location.pathname.includes('/notificationfeed');
 
     fetchNotifs(15, 0)
         .then(notifications => {
             refreshNotifications(notifications);
 
-            const badge = document.getElementById('notification-badge');
-            if (badge && badge.style.display === 'flex') {
-                badge.classList.add('new-pulse');
-                setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+            if (notifPage) {
+                const unreadNotifs = notifications.filter(n => !n.Seen).map(n => n.ID);
+                if (unreadNotifs.length > 0) {
+                    markNotificationAsSeen(unreadNotifs);
+
+                    const maxSeenId = Math.max(...unreadNotifs);
+                    sessionStorage.setItem('lastSeenNotificationId', maxSeenId);
+                }
+                clearNotificationBadge();
+            } else {
+                const badge = document.getElementById('notification-badge');
+                if (badge) {
+                    const unreadCount = notifications.filter(n => !n.Seen).length;
+                    if (unreadCount > 0) {
+                        badge.textContent = unreadCount;
+                        badge.style.display = 'flex';
+                        badge.style.alignItems = 'center';
+                        badge.style.justifyContent = 'center';
+                        badge.classList.remove('no-animation');
+                        badge.classList.add('new-pulse');
+                        setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+
+                        const button = document.getElementById('notifications-button');
+                        if (button) button.classList.add('notification-active');
+                    }
+                }
             }
         })
         .catch(error => {
             console.error('Failed to refresh notifications:', error);
         });
-});
-
-window.addEventListener('ws-notification-count', (event) => {
-    console.log('Notification count update from server:', event.detail);
-    const { count } = event.detail;
-    const badge = document.getElementById('notification-badge');
-    const button = document.getElementById('notifications-button');
-    
-    if (badge) {
-        if (count > 0) {
-            const previousCount = parseInt(badge.textContent) || 0;
-
-            badge.textContent = count;
-            badge.style.display = 'flex';
-            badge.classList.remove('no-animation');
-
-            if (count > previousCount && !isInitialLoad) {
-                badge.classList.add('new-pulse');
-                setTimeout(() => badge.classList.remove('new-pulse'), 1000);
-            }
-            if (button) button.classList.add('notification-active');
-        } else {
-            badge.textContent = '';
-            badge.style.display = 'none';
-            if (button) button.classList.remove('notification-active');
-        }
-    }
-
-    isInitialLoad = false;
 });
 
 function initializePage() {
@@ -207,6 +281,11 @@ function initializePageContent() {
                     const notifications = JSON.parse(notificationsJson);
                     if (notifications && notifications.length > 0) {
                         refreshNotifications(notifications);
+                        window._notificationsInitialLoad = false;
+
+                        if (!window.location.pathname.includes('/notificationfeed')) {
+                            restoreBadge();
+                        }
                         return;
                     }
                 }
@@ -218,6 +297,11 @@ function initializePageContent() {
         fetchNotifs(15, 0)
             .then(notifications => {
                 refreshNotifications(notifications);
+                window._notificationsInitialLoad = false;
+
+                if (!window.location.pathname.includes('/notificationfeed')) {
+                    restoreBadge();
+                }
             })
             .catch(error => {
                 console.error('Failed to fetch notifs:', error);
@@ -225,6 +309,7 @@ function initializePageContent() {
                 if (container) {
                     container.innerHTML = '<p class ="no-notifications">Failed to load notifications. Please refresh.</p>';
                 }
+                window._notificationsInitialLoad = false;
             });
     };
 
@@ -236,6 +321,21 @@ function initializePageContent() {
 document.addEventListener("spa-content-loaded", () => {
     window.stopLoadingNotifications = false;
     window.nextNotifPage = 1;
+
+    if (window.location.pathname.includes('/notificationfeed')) {
+        clearNotificationBadge();
+
+        fetch('/notificationseen/all', {
+            method: 'POST',
+            credentials: 'include'
+        })
+        .then(() => {
+            sessionStorage.setItem('lastSeenNotificationId', 'all');
+        })
+        .catch(error => console.error('Failed to mark all as seen:', error));
+    } else {
+        restoreBadge();
+    }
 
     if (typeof initializePage === 'function') {
         initializePage();

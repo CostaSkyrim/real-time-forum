@@ -453,6 +453,7 @@ label {
 
 /* Notifications button in header */
 .notifications-link {
+    position: relative;
     display: flex;
     align-items: center;
 }

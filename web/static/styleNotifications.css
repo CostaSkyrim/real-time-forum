@@ -36,13 +36,21 @@
     display: none;
     align-items: center;
     justify-content: center;
+    text-indent: 0;
     box-sizing: border-box;
     line-height: 1; /* Fix line-height issues */
     text-align: center; /* Ensure text is centered */
     font-weight: bold;
+
+    white-space: nowrap;
     
     /* Default animation - infinite pulse when visible */
     animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* When badge is visible */
+#notification-badge[style*="display: flex"] {
+    display: flex !important;
 }
 
 /* Temporarily remove animation for the initial setup */

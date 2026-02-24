@@ -335,39 +335,69 @@ class WebSocketClient {
 
     // === NOTIFICATION HANDLING ===
 
-    // handleNotificationCount(payload) {
-    //     const { count } = payload;
-    //     const badge = document.getElementById('notification-badge');
-    //     if (badge) {
-    //         const currentCount = parseInt(badge.textContent) || 0;
+    handleNotificationCount(payload) {
+        const { count } = payload;
+        const badge = document.getElementById('notification-badge');
+        const button = document.getElementById('notifications-button');
 
-    //         if (count !== currentCount) {
-    //             if (count > 0) {
-    //                 badge.textContent = count;
-    //                 badge.style.display = 'flex';
-    //                 const button = document.getElementById('notifications-button');
-    //                 if (button) button.classList.add('notification-active');
-    //             } else {
-    //                 badge.textContent = '';
-    //                 badge.style.display = 'none';
-    //                 const button = document.getElementById('notifications-button');
-    //                 if (button) button.classList.remove('notification-active');
-    //             }
-    //         }
-    //     }
-    // }
+        if (badge) {
+            const notifPage = window.location.pathname.includes('notificationfeed');
+
+            if (count > 0) {
+                const previousCount = parseInt(badge.textContent) || 0;
+                
+                badge.textContent = count;
+                badge.style.display = 'flex';
+                badge.style.justifyContent = 'center';
+                badge.style.alignItems = 'center';
+                badge.classList.remove('no-animation');
+
+                if (count > previousCount && !notifPage && !window._notificationsInitialLoad) {
+                    badge.classList.add('new-pulse');
+                    setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+                }
+
+                if (button) {
+                    button.classList.add('notification-active');
+                }
+            } else {
+                if (notifPage) {
+                    badge.textContent = '';
+                    badge.style.display = 'none';
+                    badge.classList.remove('new-pulse', 'no-animation');
+                }
+                
+                if (button) {
+                    button.classList.remove('notification-active');
+                }
+            }
+        }
+    }
 
     handleNewNotification(payload) {
         const badge = document.getElementById('notification-badge');
-        if (badge) {
-            const currentCount = parseInt(badge.textContent) || 0;
-            badge.textContent = currentCount + 1;
-            badge.style.display = 'flex';
-            badge.classList.add('pulse');
-            setTimeout(() => badge.classList.remove('pulse'), 1000);
-        }
+        const button = document.getElementById('notifications-button');
+        const notifPage = window.location.pathname.includes('/notificationfeed');
 
-        if (!window.location.pathname.includes('/notificationfeed')) {
+        this.broadcastEvent('new-notification', payload);
+        
+        if (!notifPage) {
+            if (badge) {
+                const currentCount = parseInt(badge.textContent) || 0;
+                badge.textContent = currentCount + 1;
+                badge.style.display = 'flex';
+                badge.style.alignItems = 'center';
+                badge.style.justifyContent = 'center';
+                badge.classList.remove('no-animation');
+                badge.classList.add('new-pulse');
+                setTimeout(() => badge.classList.remove('new-pulse'), 1000);
+
+                if (button) {
+                    button.classList.add('notification-active');
+                }
+
+                void badge.offsetWidth;
+            }
             this.showNotificationToast();
         }
     }
