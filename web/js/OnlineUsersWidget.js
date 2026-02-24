@@ -10,6 +10,12 @@ class OnlineUsersWidget {
         this.searchTerm = '';
         this.initialized = false;
 
+        // Collapsed state
+        this.sectionsCollapsed = {
+            online: false,
+            offline: false
+        };
+
         // Render throttle
         this.searchDebounceTimer = null;
         this.pendingRender = false;
@@ -29,29 +35,24 @@ class OnlineUsersWidget {
         // Create the widget HTML
         const widgetHTML = `
             <div id="online-users-sidebar" class="online-users-sidebar">
-                <div class="online-users-header">
-                    <h3>Users</h3>
-                    <div class="presence-filters">
-                        <button class="filter-btn active" data-filter="all">All</button>
-                        <button class="filter-btn" data-filter="online">Online</button>
-                        <button class="filter-btn" data-filter="offline">Offline</button>
-                    </div>
-                    <input type="text" class="presence-search" placeholder="Search users...">
-                </div>
-                <div class="online-users-container">
-                    <div class="online-users-scrollable">
-                        <ul class="online-users-list" id="online-users-list">
-                            <div class="online-users-empty">
-                                <div class="empty-icon">
-                                    <i class="fas fa-user-slash"></i>
-                                </div>
-                                <p>Loading users...</p>
+            <div class="online-users-header">
+                <h3>Users</h3>
+                <input type="text" class="presence-search" placeholder="Search users...">
+            </div>
+            <div class="online-users-container">
+                <div class="online-users-scrollable">
+                    <ul class="online-users-list" id="online-users-list">
+                        <div class="online-users-empty">
+                            <div class="empty-icon">
+                                <i class="fas fa-user-slash"></i>
                             </div>
-                        </ul>
-                    </div>
+                            <p>Loading users...</p>
+                        </div>
+                    </ul>
                 </div>
             </div>
-        `;
+        </div>
+    `;
 
         const rightBlock = document.getElementById('right-block-container');
         if (rightBlock) {
@@ -85,7 +86,7 @@ class OnlineUsersWidget {
 
     setupListeners() {
         console.log("Setting up listeners with wsClient:", this.wsClient);
-        
+
         this.wsClient.on('user_list_update', (payload) => {
             console.log("🔵 RECEIVED user_list_update:", payload);
             if (payload.users) {
@@ -158,23 +159,9 @@ class OnlineUsersWidget {
         }
     }
 
-    setFilter(filter) {
-        this.filter = filter;
-        this.scheduleRender();
-
-        const buttons = this.container?.querySelectorAll('.filter-btn');
-        buttons?.forEach(btn => {
-            if (btn.dataset.filter === filter) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
-        });
-    }
-
     setSearchTerm(term) {
         this.searchTerm = term.toLowerCase();
-        
+
         if (this.searchDebounceTimer) {
             clearTimeout(this.searchDebounceTimer);
         }
@@ -203,12 +190,6 @@ class OnlineUsersWidget {
             );
         }
 
-        if (this.filter === 'online') {
-            filtered = filtered.filter(u => u.online);
-        } else if (this.filter === 'offline') {
-            filtered = filtered.filter(u => !u.online);
-        }
-
         return filtered.sort((a, b) => {
             if (a.online !== b.online) return a.online ? -1 : 1;
             return a.user_name.localeCompare(b.user_name);
@@ -220,12 +201,12 @@ class OnlineUsersWidget {
         if (!this.container) return;
 
         const filteredUsers = this.getFilteredUsers();
-        const onlineCount = this.users.filter(u => u.online).length;
+        const totalUsers = this.users.length;
 
         const header = this.container?.querySelector('.online-users-header h3');
 
         if (header) {
-            header.innerHTML = `Users (${this.users.length})`;
+            header.innerHTML = `Users (${totalUsers})`;
         }
 
         if (filteredUsers.length === 0) {
@@ -241,39 +222,63 @@ class OnlineUsersWidget {
         }
 
         let html = '';
-        
+
         const onlineUsers = filteredUsers.filter(u => u.online);
         const offlineUsers = filteredUsers.filter(u => !u.online);
 
         // Online section
         if (onlineUsers.length > 0) {
+            const isCollapsed = this.sectionsCollapsed.online;
             html += '<div class="users-section online-section">';
-            html += `<div class="users-section-header">Online (${onlineUsers.length})</div>`;
-            onlineUsers.forEach(user => {
-                html += this.createUserItem(user, true);
-            });
+            html += `
+            <div class="users-section-header ${isCollapsed ? 'collapsed' : ''}" data-section="online">
+                <span class="section-toggle">${isCollapsed ? '▶' : '▼'}</span>
+                <span class="section-title">Online (${onlineUsers.length})</span>
+            </div>
+        `;
+            if (!isCollapsed) {
+                html += '<div class="section-content">';
+                onlineUsers.forEach(user => {
+                    html += this.createUserItem(user);
+                });
+                html += '</div>';
+            }
             html += '</div>';
         }
 
         // Offline section
         if (offlineUsers.length > 0 && this.filter !== 'online') {
+            const isCollapsed = this.sectionsCollapsed.offline;
             html += '<div class="users-section offline-section">';
-            html += `<div class="users-section-header">Offline (${offlineUsers.length})</div>`;
-            offlineUsers.forEach(user => {
-                html += this.createUserItem(user, false);
-            });
+            html += `
+            <div class="users-section-header ${isCollapsed ? 'collapsed' : ''}" data-section="offline">
+                <span class="section-toggle">${isCollapsed ? '▶' : '▼'}</span>
+                <span class="section-title">Offline (${offlineUsers.length})</span>
+            </div>
+        `;
+            if (!isCollapsed) {
+                html += '<div class="section-content">';
+                offlineUsers.forEach(user => {
+                    html += this.createUserItem(user);
+                });
+                html += '</div>';
+            }
             html += '</div>';
         }
 
         this.usersList.innerHTML = html;
-
         this.attachClickListeners();
+        this.attachSectionListeners();
     }
 
     attachClickListeners() {
         this.container?.querySelectorAll('.online-user-item').forEach(item => {
-            item.addEventListener('click', (e) => {
-                const userId = parseInt(item.dataset.userId);
+            const newItem = item.cloneNode(true);
+            item.parentNode.replaceChild(newItem, item);
+
+            newItem.addEventListener('click', (e) => {
+                e.stopPropagation(); // Prevent triggering section header
+                const userId = parseInt(newItem.dataset.userId);
                 // Don't allow clicking on self
                 if (userId === this.wsClient?.userId) {
                     e.preventDefault();
@@ -281,14 +286,6 @@ class OnlineUsersWidget {
                     return;
                 }
                 this.openMessageWindow(userId);
-            });
-        });
-
-        // Filter buttons
-        this.container?.querySelectorAll('.filter-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.setFilter(e.target.dataset.filter);
             });
         });
 
@@ -301,13 +298,34 @@ class OnlineUsersWidget {
         }
     }
 
+    toggleSection(section) {
+        if (section === 'online' || section === 'offline') {
+            this.sectionsCollapsed[section] = !this.sectionsCollapsed[section];
+            this.render();
+        }
+    }
+
+    attachSectionListeners() {
+        this.container?.querySelectorAll('.users-section-header').forEach(header => {
+            // Remove any existing listeners to avoid duplicates
+            const newHeader = header.cloneNode(true);
+            header.parentNode.replaceChild(newHeader, header);
+
+            newHeader.addEventListener('click', (e) => {
+                const section = newHeader.dataset.section;
+                if (section) {
+                    this.toggleSection(section);
+                }
+            });
+        });
+    }
+
     createUserItem(user) {
         const isCurrentUser = user.id === this.wsClient.userId;
         const statusClass = user.online ? 'online' : 'offline';
-        const statusText = user.online ? 'Online' : 'Offline';
         const lastSeen = !user.online && user.last_seen ?
             `Last seen ${this.formatLastSeen(user.last_seen)}` : '';
-        
+
         return `
             <li class="online-user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
                  data-user-id="${user.id}">
@@ -322,7 +340,6 @@ class OnlineUsersWidget {
                     <div class="user-status-container">
                         <div class="user-status">
                             <span class="status-dot ${statusClass}"></span>
-                            <span class="status-text">${statusText}</span>
                         </div>
                         ${lastSeen ? `<div class="last-seen">${lastSeen}</div>` : ''}
                     </div>
@@ -351,7 +368,7 @@ class OnlineUsersWidget {
         const date = new Date(timestamp);
         const now = new Date();
         const diff = now - date;
-        
+
         if (diff < 60000) return 'just now';
         if (diff < 3600000) return Math.floor(diff / 60000) + ' minutes ago';
         if (diff < 86400000) return Math.floor(diff / 3600000) + ' hours ago';
@@ -363,7 +380,7 @@ class OnlineUsersWidget {
         div.textContent = text;
         return div.innerHTML;
     }
-    
+
     destroy() {
         if (this.container) {
             this.container.remove();
