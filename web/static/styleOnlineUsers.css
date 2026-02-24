@@ -36,12 +36,35 @@
 }
 
 .online-users-header h3 {
-    margin: 0;
+    margin: 0 0 10px 0;
     color: #e0e0e0;
     font-size: 14px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 1px;
+}
+
+/* Search Input */
+.presence-search {
+    width: 100%;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid #0f3460;
+    border-radius: 4px;
+    color: #e0e0e0;
+    font-size: 13px;
+    outline: none;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.presence-search:focus {
+    border-color: #00d4ff;
+    box-shadow: 0 0 5px rgba(0, 212, 255, 0.3);
+}
+
+.presence-search::placeholder {
+    color: #808080;
 }
 
 /* Online users count badge */
@@ -78,6 +101,15 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
     border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background-color 0.2s ease;
+}
+
+.users-section-header:hover {
+    background-color: rgba(0, 212, 255, 0.15);
 }
 
 .online-section .users-section-header {
@@ -88,6 +120,51 @@
 .offline-section .users-section-header {
     color: #808080;
     background: rgba(128, 128, 128, 0.05);
+    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.offline-section .users-section-header:hover {
+    background: rgba(128, 128, 128, 0.15);
+}
+
+/* Toggle icon styling */
+.section-toggle {
+    font-size: 20px;
+    width: 28px;
+    display: inline-block;
+    transition: transform 0.2s ease;
+    font-weight: 300;
+    line-height: 1;
+    color: inherit;
+    opacity: 1;
+}
+.users-section-header:hover .section-toggle {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+.section-title {
+    flex: 1;
+}
+
+.section-content {
+    transition: all 0.3s ease;
+}
+
+.section-content .online-user-item:last-child {
+    border-bottom: none;
+}
+
+/* Collapsed state */
+.users-section-header.collapsed {
+    border-bottom: 1px solid transparent;
+}
+
+.users-section-header.collapsed:hover {
+    border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+}
+
+.offline-section .users-section-header.collapsed:hover {
     border-bottom: 1px solid rgba(128, 128, 128, 0.2);
 }
 
@@ -177,47 +254,14 @@
     text-overflow: ellipsis;
 }
 
-.user-status-container {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 2px;
-}
-
-.user-status {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 14px;
-}
-
 .last-seen {
     font-size: 11px;
     color: #808080;
-    margin-left: 12px; /* Aligns with the status text, accounting for the status dot */
+    margin-top: 2px; /* Aligns with the status text, accounting for the status dot */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 180px; /* Adjust based on your sidebar width */
-}
-
-/* Status indicator dot */
-.status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-    animation: pulse 2s infinite;
-}
-
-.status-dot.online {
-    background: #00ff00;
-    box-shadow: 0 0 6px #00ff00;
-}
-
-.status-dot.offline {
-    background: #808080;
-    animation: none;
 }
 
 /* Pulse animation for online status */
@@ -228,14 +272,6 @@
     50% {
         opacity: 0.7;
     }
-}
-
-.user-status.online {
-    color: #00ff00;
-}
-
-.user-status.offline {
-    color: #808080;
 }
 
 /* Empty state */
