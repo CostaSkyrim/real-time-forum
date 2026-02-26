@@ -111,17 +111,7 @@ class OnlineUsersWidget {
         // Set up connection change listener
         this.wsClient.setCallback('onConnectionChange', (data) => {
             console.log("🔌 Connection status changed:", data.status);
-            if (data.status === 'connected') {
-                console.log("WebSocket connected, requesting all users...");
-                this.wsClient.requestAllUsers();
-            }
         });
-
-        // Also try immediately in case it's already connected
-        if (this.wsClient.isConnected) {
-            console.log("WebSocket already connected, requesting users immediately...");
-            this.wsClient.requestAllUsers();
-        }
     }
 
     // Handle individual presence change from WebSocket
@@ -139,16 +129,13 @@ class OnlineUsersWidget {
                 last_seen: payload.last_seen
             });
         }
+        this.users = this.sortUsers(this.users);
         this.scheduleRender();
     }
 
     handlePriorityBoost(payload) {
         const index = this.users.findIndex(u => u.id === payload.user_id);
         if (index !== -1) {
-            const user = this.users.splice(index, 1)[0];
-            this.users.unshift(user);
-            this.scheduleRender();
-
             setTimeout(() => {
                 const element = this.container.querySelector(`[data-user-id="${payload.user_id}"]`);
                 if (element) {
@@ -190,8 +177,27 @@ class OnlineUsersWidget {
             );
         }
 
-        return filtered.sort((a, b) => {
+        return filtered;
+    }
+
+    sortUsers(users) {
+        return [...users].sort((a, b) => {
+            const timeA = a.last_message_time ? new Date(a.last_message_time) : null;
+            const timeB = b.last_message_time ? new Date(b.last_message_time) : null;
+
+            const hasA = !!timeA;
+            const hasB = !!timeB;
+
+            // Users with messages first
+            if (hasA !== hasB) return hasA ? -1 : 1;
+
+            // Newest message first
+            if (hasA && hasB) return timeB - timeA;
+
+            // Online users first
             if (a.online !== b.online) return a.online ? -1 : 1;
+
+            // Alphabetical fallback
             return a.user_name.localeCompare(b.user_name);
         });
     }
@@ -200,7 +206,7 @@ class OnlineUsersWidget {
     render() {
         if (!this.container) return;
 
-        const filteredUsers = this.getFilteredUsers();
+        const filteredUsers = [...this.getFilteredUsers()];
         const totalUsers = this.users.length;
 
         const header = this.container?.querySelector('.online-users-header h3');
@@ -223,8 +229,16 @@ class OnlineUsersWidget {
 
         let html = '';
 
-        const onlineUsers = filteredUsers.filter(u => u.online);
-        const offlineUsers = filteredUsers.filter(u => !u.online);
+        // DEBUG
+        console.table(this.users.map(u => ({
+            name: u.user_name,
+            last_message_time: u.last_message_time,
+            hasField: Object.prototype.hasOwnProperty.call(u, 'last_message_time')
+        })));
+
+        const sortedUsers = this.sortUsers(filteredUsers);
+        const onlineUsers = sortedUsers.filter(u => u.online);
+        const offlineUsers = sortedUsers.filter(u => !u.online);
 
         // Online section
         if (onlineUsers.length > 0) {
@@ -247,7 +261,7 @@ class OnlineUsersWidget {
         }
 
         // Offline section
-        if (offlineUsers.length > 0 && this.filter !== 'online') {
+        if (offlineUsers.length > 0) {
             const isCollapsed = this.sectionsCollapsed.offline;
             html += '<div class="users-section offline-section">';
             html += `

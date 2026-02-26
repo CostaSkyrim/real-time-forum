@@ -963,55 +963,49 @@ const (
 	LIMIT ? OFFSET ?`
 
 	GET_CONVERSATION_LIST = `
-	WITH
-    -- Get all conversation partners
-    partner AS (
-        SELECT DISTINCT
-            CASE
-                WHEN sender_id = ? THEN receiver_id
-                ELSE sender_id
-            END AS user_id
-        FROM private_messages
-        WHERE ? IN (sender_id, receiver_id)
-    ),
-    -- Get latest message per conversation
-    latest_messages AS (
-        SELECT DISTINCT
-            CASE
-                WHEN sender_id = ? THEN receiver_id
-                ELSE sender_id
-            END AS user_id,
-            FIRST_VALUE(content) OVER w AS last_message,
-            FIRST_VALUE(timestamp) OVER w AS last_message_time
-        FROM private_messages
-        WHERE ? IN (sender_id, receiver_id)
-        WINDOW w AS (PARTITION BY
-            CASE
-                WHEN sender_id = ? THEN receiver_id
-                ELSE sender_id
-            END
-            ORDER BY timestamp DESC
-            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-    ),
-    -- Count unread messages
-    unread AS (
-        SELECT
-            sender_id AS user_id,
-            COUNT(*) AS unread_count
-        FROM private_messages
-        WHERE receiver_id = ? AND is_read = FALSE
-        GROUP BY sender_id
-    )
-    SELECT
-        p.user_id,
-        u.UserName,
-        COALESCE(lm.last_message, '') AS last_message,
-        COALESCE(ur.unread_count, 0) AS unread_count,
-        COALESCE(lm.last_message_time, datetime('now')) AS last_message_time
-    FROM partner p
-    JOIN User u ON p.user_id = u.Id
-    LEFT JOIN latest_messages lm ON p.user_id = lm.user_id
-    LEFT JOIN unread ur ON p.user_id = ur.user_id
-    ORDER BY last_message_time DESC
-    LIMIT ? OFFSET ?`
+	WITH partner AS (
+    SELECT DISTINCT
+        CASE
+            WHEN sender_id = ? THEN receiver_id
+            ELSE sender_id
+        END AS user_id
+    FROM private_messages
+    WHERE ? IN (sender_id, receiver_id)
+	),
+	latest_messages AS (
+		SELECT
+			CASE
+				WHEN sender_id = ? THEN receiver_id
+				ELSE sender_id
+			END AS user_id,
+			FIRST_VALUE(timestamp) OVER (
+				PARTITION BY
+					CASE
+						WHEN sender_id = ? THEN receiver_id
+						ELSE sender_id
+					END
+				ORDER BY timestamp DESC
+			) AS last_message_time
+		FROM private_messages
+		WHERE ? IN (sender_id, receiver_id)
+		),
+	unread AS (
+    	SELECT
+        sender_id AS user_id,
+        COUNT(*) AS unread_count
+		FROM private_messages
+		WHERE receiver_id = ? AND is_read = FALSE
+		GROUP BY sender_id
+	)
+	SELECT
+		p.user_id,
+		u.UserName,
+		COALESCE(ur.unread_count, 0) AS unread_count,
+		lm.last_message_time
+	FROM partner p
+	JOIN User u ON p.user_id = u.Id
+	LEFT JOIN latest_messages lm ON p.user_id = lm.user_id
+	LEFT JOIN unread ur ON p.user_id = ur.user_id
+	ORDER BY lm.last_message_time DESC NULLS LAST
+	LIMIT ? OFFSET ?;`
 )

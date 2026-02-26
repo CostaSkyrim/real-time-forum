@@ -17,7 +17,7 @@ func (db *DataBase) StartRankUpdater(cfg *RankingCfg) {
 		for {
 			select {
 			case <-db.Ctx.Done():
-				log.Println("Shuting down rank updater")
+				log.Println("Shutting down rank updater")
 				return
 			case <-ticker.C:
 				db.rankUpdateRoutine(cfg)

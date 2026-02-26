@@ -7,20 +7,20 @@ import (
 )
 
 type UserPresenceData struct {
-	ID              int64     `json:"id"`
-	UserName        string    `json:"user_name"`
-	ProfilePic      string    `json:"profile_pic"`
-	Online          bool      `json:"online"`
-	LastSeen        time.Time `json:"last_seen"`
-	UnreadCount     int       `json:"unread_count"`
-	LastMessageTime time.Time `json:"last_message_time,omitempty"`
-	HasUnread       bool      `json:"has_unread"`
+	ID              int64      `json:"id"`
+	UserName        string     `json:"user_name"`
+	ProfilePic      string     `json:"profile_pic"`
+	Online          bool       `json:"online"`
+	LastSeen        time.Time  `json:"last_seen"`
+	UnreadCount     int        `json:"unread_count"`
+	LastMessageTime *time.Time `json:"last_message_time"`
+	HasUnread       bool       `json:"has_unread"`
 }
 
 type ConversationPriorityData struct {
-	UserID          int64     `json:"user_id"`
-	LastMessageTime time.Time `json:"last_message_time"`
-	UnreadCount     int       `json:"unread_count"`
+	UserID          int64      `json:"user_id"`
+	LastMessageTime *time.Time `json:"last_message_time"`
+	UnreadCount     int        `json:"unread_count"`
 }
 
 func (h *Hub) SendUserListUpdate(targetUserID int64) {
@@ -54,10 +54,30 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 				unreadMap[otherUserId] = int(unreadCount)
 			}
 
-			if lastMessage, ok := conv["last_message_time"].(time.Time); ok {
-				lastMessageMap[otherUserId] = lastMessage
+			switch v := conv["last_message_time"].(type) {
+			case time.Time:
+				lastMessageMap[otherUserId] = v
+
+			case string:
+				if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+					lastMessageMap[otherUserId] = t
+				} else {
+					log.Printf("Failed to parse last_message_time string: %q, error: %v", v, err)
+				}
+
+			case []byte:
+				if t, err := time.Parse(time.RFC3339Nano, string(v)); err == nil {
+					lastMessageMap[otherUserId] = t
+				} else {
+					log.Printf("Failed to parse last_message_time bytes: %s, error: %v", string(v), err)
+				}
 			}
 		}
+	}
+
+	// TEMP
+	for id, t := range lastMessageMap {
+		log.Printf("user %d last message at %s", id, t)
 	}
 
 	usersList := make([]UserPresenceData, 0, len(allUsers))
@@ -70,6 +90,18 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 		unreadCount := unreadMap[user.ID]
 		hasUnread := unreadCount > 0
 		lastMessageTime := lastMessageMap[user.ID]
+		var lastMsgPtr *time.Time
+		if !lastMessageTime.IsZero() {
+			lastMsgPtr = &lastMessageTime
+		}
+
+		// TEMP, DEBUG
+		log.Printf(
+			"conv user=%d last_message_time=%v (%T)",
+			user.ID,
+			lastMessageTime,
+			lastMessageTime,
+		)
 
 		usersList = append(usersList, UserPresenceData{
 			ID:              user.ID,
@@ -79,11 +111,11 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 			LastSeen:        user.LastSeen,
 			UnreadCount:     unreadCount,
 			HasUnread:       hasUnread,
-			LastMessageTime: lastMessageTime,
+			LastMessageTime: lastMsgPtr,
 		})
 	}
 
-	h.sortUsersByPriority(usersList, lastMessageMap)
+	h.sortUsersByPriority(usersList)
 	message := Message{
 		Type:      MsgUserListUpdate,
 		Timestamp: time.Now(),
@@ -106,31 +138,30 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 	}
 }
 
-func (h *Hub) sortUsersByPriority(users []UserPresenceData, lastMessageMap map[int64]time.Time) {
+func (h *Hub) sortUsersByPriority(users []UserPresenceData) {
 	sort.Slice(users, func(i, j int) bool {
-		if users[i].HasUnread != users[j].HasUnread {
-			return users[i].HasUnread
+		timeI := users[i].LastMessageTime
+		timeJ := users[j].LastMessageTime
+
+		hasMessagesI := timeI != nil
+		hasMessagesJ := timeJ != nil
+
+		if hasMessagesI != hasMessagesJ {
+			return hasMessagesI
 		}
 
-		if users[i].HasUnread && users[j].HasUnread {
-			timeI := lastMessageMap[users[i].ID]
-			timeJ := lastMessageMap[users[j].ID]
-			return timeI.After(timeJ)
+		// Newest message first
+		if hasMessagesI && hasMessagesJ {
+			return timeI.After(*timeJ)
 		}
 
+		// Online users first
 		if users[i].Online != users[j].Online {
 			return users[i].Online
 		}
 
-		if users[i].Online && users[j].Online {
-			return users[i].UserName < users[j].UserName
-		}
-
-		if !users[i].Online && !users[j].Online {
-			return users[i].UserName < users[j].UserName
-		}
-
-		return false
+		// Alphabetical fallback
+		return users[i].UserName < users[j].UserName
 	})
 }
 
