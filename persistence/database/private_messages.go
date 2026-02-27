@@ -183,6 +183,7 @@ func (db *DataBase) GetConversationList(userID int64, limit, offset int) ([]map[
 		userID,
 		userID,
 		userID,
+		userID,
 		limit,
 		offset,
 	)
@@ -197,10 +198,11 @@ func (db *DataBase) GetConversationList(userID int64, limit, offset int) ([]map[
 		var otherUserName string
 		var lastMessageContent string
 		var unreadCount int
-		var lastTimestamp time.Time
+		var lastTimestamp interface{}
 
 		err := rows.Scan(&otherUserID, &otherUserName, &lastMessageContent, &unreadCount, &lastTimestamp)
 		if err != nil {
+			log.Printf("GetConversationList scan error: %v", err)
 			continue
 		}
 

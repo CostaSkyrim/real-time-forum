@@ -3,6 +3,7 @@ package websocket
 import (
 	"log"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -50,8 +51,14 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 
 	for _, conv := range conversations {
 		if otherUserId, ok := conv["user_id"].(int64); ok {
-			if unreadCount, ok := conv["unread_count"].(int64); ok {
-				unreadMap[otherUserId] = int(unreadCount)
+			// handle unread_count which may come as int, int64 or float64
+			switch uc := conv["unread_count"].(type) {
+			case int:
+				unreadMap[otherUserId] = uc
+			case int64:
+				unreadMap[otherUserId] = int(uc)
+			case float64:
+				unreadMap[otherUserId] = int(uc)
 			}
 
 			switch v := conv["last_message_time"].(type) {
@@ -59,17 +66,29 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 				lastMessageMap[otherUserId] = v
 
 			case string:
-				if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+				s := v
+				t, err := time.Parse(time.RFC3339Nano, s)
+				if err != nil {
+					s2 := strings.Replace(s, " ", "T", 1)
+					t, err = time.Parse(time.RFC3339Nano, s2)
+				}
+				if err == nil {
 					lastMessageMap[otherUserId] = t
 				} else {
 					log.Printf("Failed to parse last_message_time string: %q, error: %v", v, err)
 				}
 
 			case []byte:
-				if t, err := time.Parse(time.RFC3339Nano, string(v)); err == nil {
+				s := string(v)
+				t, err := time.Parse(time.RFC3339Nano, s)
+				if err != nil {
+					s2 := strings.Replace(s, " ", "T", 1)
+					t, err = time.Parse(time.RFC3339Nano, s2)
+				}
+				if err == nil {
 					lastMessageMap[otherUserId] = t
 				} else {
-					log.Printf("Failed to parse last_message_time bytes: %s, error: %v", string(v), err)
+					log.Printf("Failed to parse last_message_time bytes: %s, error: %v", s, err)
 				}
 			}
 		}
@@ -97,7 +116,7 @@ func (h *Hub) SendUserListUpdate(targetUserID int64) {
 
 		// TEMP, DEBUG
 		log.Printf(
-			"conv user=%d last_message_time=%v (%T)",
+			"conv user=%d last_message_time=%+v (%T)",
 			user.ID,
 			lastMessageTime,
 			lastMessageTime,

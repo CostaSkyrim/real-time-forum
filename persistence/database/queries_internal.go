@@ -979,13 +979,21 @@ const (
 				ELSE sender_id
 			END AS user_id,
 			FIRST_VALUE(timestamp) OVER (
-				PARTITION BY
-					CASE
-						WHEN sender_id = ? THEN receiver_id
-						ELSE sender_id
-					END
-				ORDER BY timestamp DESC
-			) AS last_message_time
+	                PARTITION BY
+	                    CASE
+	                        WHEN sender_id = ? THEN receiver_id
+	                        ELSE sender_id
+	                    END
+	                ORDER BY timestamp DESC
+	            ) AS last_message_time
+	            , FIRST_VALUE(content) OVER (
+	                PARTITION BY
+	                    CASE
+	                        WHEN sender_id = ? THEN receiver_id
+	                        ELSE sender_id
+	                    END
+	                ORDER BY timestamp DESC
+	            ) AS last_message_content
 		FROM private_messages
 		WHERE ? IN (sender_id, receiver_id)
 		),
@@ -999,13 +1007,14 @@ const (
 	)
 	SELECT
 		p.user_id,
-		u.UserName,
-		COALESCE(ur.unread_count, 0) AS unread_count,
-		lm.last_message_time
+	    u.UserName,
+	    lm.last_message_content,
+	    COALESCE(ur.unread_count, 0) AS unread_count,
+	    lm.last_message_time
 	FROM partner p
 	JOIN User u ON p.user_id = u.Id
 	LEFT JOIN latest_messages lm ON p.user_id = lm.user_id
 	LEFT JOIN unread ur ON p.user_id = ur.user_id
-	ORDER BY lm.last_message_time DESC NULLS LAST
+	ORDER BY (lm.last_message_time IS NULL), lm.last_message_time DESC
 	LIMIT ? OFFSET ?;`
 )
