@@ -108,6 +108,11 @@ class OnlineUsersWidget {
             this.handlePriorityBoost(payload);
         });
 
+        this.wsClient.on('unread_count_update', (payload) => {
+            console.log(" RECEIVED unread_count:", payload);
+            this.handleUnreadCountUpdate(payload);
+        });
+
         // Set up connection change listener
         this.wsClient.setCallback('onConnectionChange', (data) => {
             console.log("🔌 Connection status changed:", data.status);
@@ -280,6 +285,12 @@ class OnlineUsersWidget {
             html += '</div>';
         }
 
+        // DEBUG
+        console.log('Rendering users with unread counts:', this.users.map(u => ({
+            name: u.user_name,
+            unread: u.unread_count
+        })));
+
         this.usersList.innerHTML = html;
         this.attachClickListeners();
         this.attachSectionListeners();
@@ -350,6 +361,7 @@ class OnlineUsersWidget {
                     <div class="user-name">
                         ${this.escapeHtml(user.user_name)}
                         ${isCurrentUser ? '<span class="user-badge">(you)</span>' : ''}
+                        ${user.unread_count > 0 ? `<span class="unread-badge">${user.unread_count}</span>` : ''}
                     </div>
                     <div class="user-status-container">
                         <div class="user-status">

@@ -568,7 +568,6 @@ func (h *Hub) processPrivateMessage(msg Message) {
 	if err != nil {
 		log.Printf("Failed to send message to receiver %d: %v", int64(receiverID), err)
 	} else {
-		h.messageRepo.MarkMessageAsRead(messageID)
 		go h.sendConversationList(int64(receiverID))
 		go h.SendUserListUpdate(int64(receiverID))
 		go h.SendUserPriorityBoost(int64(receiverID), msg.SenderID)

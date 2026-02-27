@@ -48,7 +48,7 @@ class WebSocketClient {
 
     setupSocketHandlers() {
         console.log('Setting up socket handlers, current readyState:', this.socket.readyState);
-        
+
         this.socket.onopen = () => {
             console.log('✅✅✅ WebSocket OPEN event fired! readyState:', this.socket.readyState); // Should be 1
             console.log('Websocket connected successfully');
@@ -92,13 +92,13 @@ class WebSocketClient {
             console.log('Socket state at error:', this.socket.readyState);
         };
     }
-    
+
     handleMessage(message) {
         if (this.messageHandlers.has(message.type)) {
             this.messageHandlers.get(message.type).forEach(handler => handler(message.payload));
         }
 
-        switch(message.type) {
+        switch (message.type) {
             // === PRESENCE AND USER LIST ===
             case 'presence_update':
                 this.handlePresenceUpdate(message.payload);
@@ -294,19 +294,30 @@ class WebSocketClient {
     }
 
     handleUnreadCountUpdate(payload) {
-        const { user_id, unread_count, has_unread } = payload;
-
-        if (has_unread) {
-            this.unreadCounts.set(user_id, unread_count);
-        } else {
-            this.unreadCounts.delete(user_id);
+        const { user_id, unread_count } = payload;
+        // Update the user object in the local array
+        const userIndex = this.users.findIndex(u => u.id === user_id);
+        if (userIndex !== -1) {
+            this.users[userIndex].unread_count = unread_count;
         }
 
-        this.updateGlobalUnreadBadge();
+        // Update the badge in the DOM directly
+        const userItem = this.container?.querySelector(`[data-user-id="${user_id}"]`);
+        if (userItem) {
+            const userNameDiv = userItem.querySelector('.user-name');
+            if (userNameDiv) {
+                // Remove existing badge if any
+                const oldBadge = userNameDiv.querySelector('.unread-badge');
+                if (oldBadge) oldBadge.remove();
 
-        if (this.openMessageWindows.has(user_id)) {
-            const window = this.openMessageWindows.get(user_id);
-            window.updateUnreadCount(unread_count);
+                // Add new badge if count > 0
+                if (unread_count > 0) {
+                    const badge = document.createElement('span');
+                    badge.className = 'unread-badge';
+                    badge.textContent = unread_count;
+                    userNameDiv.appendChild(badge);
+                }
+            }
         }
     }
 
@@ -345,7 +356,7 @@ class WebSocketClient {
 
             if (count > 0) {
                 const previousCount = parseInt(badge.textContent) || 0;
-                
+
                 badge.textContent = count;
                 badge.style.display = 'flex';
                 badge.style.justifyContent = 'center';
@@ -366,7 +377,7 @@ class WebSocketClient {
                     badge.style.display = 'none';
                     badge.classList.remove('new-pulse', 'no-animation');
                 }
-                
+
                 if (button) {
                     button.classList.remove('notification-active');
                 }
@@ -380,7 +391,7 @@ class WebSocketClient {
         const notifPage = window.location.pathname.includes('/notificationfeed');
 
         this.broadcastEvent('new-notification', payload);
-        
+
         if (!notifPage) {
             if (badge) {
                 const currentCount = parseInt(badge.textContent) || 0;
