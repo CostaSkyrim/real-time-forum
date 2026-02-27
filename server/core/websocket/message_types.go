@@ -31,8 +31,9 @@ const (
 	MsgUnreadCountUpdate = "unread_count_update"
 
 	// Notifications
-	MsgNotificationCount = "notification_count"
-	MsgNewNotification   = "new_notification"
+	MsgNotificationCount   = "notification_count"
+	MsgNewNotification     = "new_notification"
+	MsgSetNotificationPage = "set_notification_page"
 
 	// User Requests
 	MsgGetOnlineUsers = "get_online_users"

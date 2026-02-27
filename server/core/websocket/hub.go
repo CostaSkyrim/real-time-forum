@@ -44,6 +44,7 @@ type Hub struct {
 	db             *database.DataBase
 	cleanupTicker  *time.Ticker
 	messageRepo    *MessageRepository
+	onNotifPage    map[int64]bool
 }
 
 var Upgrader = websocket.Upgrader{
@@ -65,6 +66,7 @@ func NewHub(db *database.DataBase) *Hub {
 		db:             db,
 		cleanupTicker:  time.NewTicker(30 * time.Second),
 		messageRepo:    NewMessageRepository(db),
+		onNotifPage:    make(map[int64]bool),
 	}
 
 	go hub.startCleanupRoutine()
@@ -115,6 +117,41 @@ func (h *Hub) UnregisterClient(client *Client) {
 
 func (h *Hub) BroadcastMessage(message Message) {
 	h.broadcast <- message
+}
+
+func (h *Hub) SetUserOnNotificationPage(userID int64, isOnPage bool) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	if isOnPage {
+		h.onNotifPage[userID] = true
+		go h.markAllNotificationsAsSeen(userID)
+	} else {
+		delete(h.onNotifPage, userID)
+	}
+}
+
+func (h *Hub) markAllNotificationsAsSeen(userID int64) {
+	tx, err := h.db.ExportTx()
+	if err != nil {
+		log.Printf("Failed to start transaction for marking notifs: %v", err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = h.db.AllNotificationsSeen(tx, userID)
+	if err != nil {
+		log.Printf("Failed to mark notifs as seen for user %d: %v", userID, err)
+		return
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		log.Printf("Failed to commit marking all as seen: %v", err)
+		return
+	}
+
+	h.SendNotificationCount(userID, 0)
 }
 
 func (h *Hub) Run() {
@@ -312,7 +349,13 @@ func (h *Hub) SendNotification(userID int64) error {
 
 	h.mutex.RLock()
 	clients, ok := h.clients[userID]
+	onNotifPage := h.onNotifPage[userID]
 	h.mutex.RUnlock()
+
+	if onNotifPage {
+		go h.markAllNotificationsAsSeen(userID)
+		return nil
+	}
 
 	if !ok || len(clients) == 0 {
 		return fmt.Errorf("user not connected: %d", userID)
@@ -343,6 +386,27 @@ func (h *Hub) SendNotification(userID int64) error {
 		return nil
 	}
 	return lastErr
+}
+
+func (h *Hub) SendNotificationCount(userID int64, count int) {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+
+	message := Message{
+		Type:      MsgNotificationCount,
+		Timestamp: time.Now(),
+		Payload: NotificationMessage{
+			Count: count,
+		},
+	}
+
+	for client := range h.clients[userID] {
+		select {
+		case client.Send <- message:
+		default:
+			log.Printf("Client %d channel full, skipping notif count", client.UserID)
+		}
+	}
 }
 
 func (h *Hub) SendToClient(userID int64, message Message) error {
@@ -874,7 +938,13 @@ func (c *Client) ReadPump() {
 		case MsgPrivateMessage, MsgMarkAsRead, MsgTypingIndicator, MsgGetConversationList:
 			// Route to hub for processing
 			c.Hub.privateMessage <- msg
-
+		case MsgSetNotificationPage:
+			payload, ok := msg.Payload.(map[string]interface{})
+			if ok {
+				if isOnPage, ok := payload["is_on_page"].(bool); ok {
+					c.Hub.SetUserOnNotificationPage(c.UserID, isOnPage)
+				}
+			}
 		case MsgGetConversation:
 			// Handle request for conversation history
 			go c.handleGetConversation(msg)

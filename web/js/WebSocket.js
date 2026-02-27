@@ -402,6 +402,13 @@ class WebSocketClient {
         }
     }
 
+    setNotificationPageState(isOnPage) {
+        this.send({
+            type: 'set_notification_page',
+            payload: { is_on_page: isOnPage }
+        });
+    }
+
     showNotificationToast() {
         const existingToast = document.querySelector('.notification-toast');
         if (existingToast) existingToast.remove();
