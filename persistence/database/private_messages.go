@@ -83,6 +83,22 @@ func (db *DataBase) GetUnreadMessages(userID int64) ([]map[string]any, error) {
 	return messages, nil
 }
 
+func (db *DataBase) GetUnreadCountBetween(receiverID, senderID int64) (int, error) {
+	ctx, cancel, exor := db.newCtxTx(nil)
+	defer cancel()
+
+	var count int
+	err := exor.QueryRowContext(ctx, `
+        SELECT COUNT(*) 
+        FROM private_messages 
+        WHERE receiver_id = ? AND sender_id = ? AND is_read = FALSE
+    `, receiverID, senderID).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (db *DataBase) MarkMessageAsRead(tx *sql.Tx, messageID int64) error {
 	errorMsg := "mark message as read: %w"
 

@@ -542,12 +542,18 @@ func (h *Hub) sendAllUsersWithPresence(targetUserID int64) {
 
 	usersPayload := make([]map[string]interface{}, len(allUsers))
 	for i, user := range allUsers {
+		unreadCount, err := h.messageRepo.GetUnreadCountBetween(targetUserID, user.ID)
+		if err != nil {
+			log.Printf("Failed to get unread count for user %d: %v", user.ID, err)
+			unreadCount = 0
+		}
 		usersPayload[i] = map[string]interface{}{
-			"id":          user.ID,
-			"user_name":   user.UserName,
-			"profile_pic": user.ProfilePic,
-			"online":      user.IsOnline,
-			"last_seen":   user.LastSeen,
+			"id":           user.ID,
+			"user_name":    user.UserName,
+			"profile_pic":  user.ProfilePic,
+			"online":       user.IsOnline,
+			"last_seen":    user.LastSeen,
+			"unread_count": unreadCount,
 		}
 	}
 	message := Message{
@@ -697,6 +703,9 @@ func (h *Hub) sendConversationList(userID int64) {
 }
 
 func (h *Hub) processMarkAsRead(msg Message) {
+	// DEBUG
+	log.Printf("processMarkAsRead called by user %d with payload: %+v", msg.SenderID, msg.Payload)
+
 	payload, ok := msg.Payload.(map[string]any)
 	if !ok {
 		return
@@ -706,12 +715,14 @@ func (h *Hub) processMarkAsRead(msg Message) {
 
 	// Handle single message mark as read
 	if messageID, ok := payload["message_id"].(float64); ok {
+		log.Printf("Marking single message %d as read", int64(messageID))
 		h.messageRepo.MarkMessageAsRead(int64(messageID))
 	}
 
 	// Handle marking all messages from a user as read
 	if senderID, ok := payload["sender_id"].(float64); ok && msg.SenderID > 0 {
 		conversationPartnerID = int64(senderID)
+		log.Printf("Marking all messages from sender %d as read for user %d", conversationPartnerID, msg.SenderID)
 		unreadMessages, err := h.messageRepo.GetUnreadMessages(msg.SenderID)
 		if err != nil {
 			log.Printf("Error getting unread messages: %v", err)
@@ -723,18 +734,22 @@ func (h *Hub) processMarkAsRead(msg Message) {
 			if senderIDVal, ok := msgData["sender_id"].(int64); ok && senderIDVal == int64(senderID) {
 				if msgID, ok := msgData["id"].(int64); ok {
 					h.messageRepo.MarkMessageAsRead(msgID)
+					log.Printf("Marked message %d as read", msgID)
 				}
 			}
 		}
 	}
 
 	// Update conversation list and notification count
-	h.sendConversationList(msg.SenderID)
-
+	go h.sendConversationList(msg.SenderID)
 	go h.SendUserListUpdate(msg.SenderID)
 
 	if conversationPartnerID > 0 {
-		go h.SendUnreadCountUpdate(msg.SenderID, conversationPartnerID, 0)
+		unreadCount, err := h.messageRepo.GetUnreadCountBetween(msg.SenderID, conversationPartnerID)
+		if err != nil {
+			unreadCount = 0
+		}
+		go h.SendUnreadCountUpdate(msg.SenderID, conversationPartnerID, unreadCount)
 	}
 }
 

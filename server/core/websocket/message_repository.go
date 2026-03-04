@@ -25,6 +25,10 @@ func (r *MessageRepository) GetUnreadMessages(userID int64) ([]map[string]any, e
 	return r.db.GetUnreadMessages(userID)
 }
 
+func (r *MessageRepository) GetUnreadCountBetween(receiverID, senderID int64) (int, error) {
+	return r.db.GetUnreadCountBetween(receiverID, senderID)
+}
+
 func (r *MessageRepository) MarkMessageAsRead(messageID int64) error {
 	return r.db.MarkMessageAsRead(nil, messageID)
 }

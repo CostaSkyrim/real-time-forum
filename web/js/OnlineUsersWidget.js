@@ -109,7 +109,7 @@ class OnlineUsersWidget {
         });
 
         this.wsClient.on('unread_count_update', (payload) => {
-            console.log(" RECEIVED unread_count:", payload);
+            console.log("RECEIVED unread_count:", payload);
             this.handleUnreadCountUpdate(payload);
         });
 
@@ -117,6 +117,31 @@ class OnlineUsersWidget {
         this.wsClient.setCallback('onConnectionChange', (data) => {
             console.log("🔌 Connection status changed:", data.status);
         });
+    }
+
+    handleUnreadCountUpdate(payload) {
+        console.log('🔵 OnlineUsersWidget.handleUnreadCountUpdate', payload);
+        const { user_id, unread_count } = payload;
+        // Update local data
+        const userIndex = this.users.findIndex(u => u.id === user_id);
+        if (userIndex !== -1) {
+            this.users[userIndex].unread_count = unread_count;
+        }
+        // Update DOM directly
+        const userItem = this.container?.querySelector(`[data-user-id="${user_id}"]`);
+        if (userItem) {
+            const userNameDiv = userItem.querySelector('.user-name');
+            if (userNameDiv) {
+                const oldBadge = userNameDiv.querySelector('.unread-badge');
+                if (oldBadge) oldBadge.remove();
+                if (unread_count > 0) {
+                    const badge = document.createElement('span');
+                    badge.className = 'unread-badge';
+                    badge.textContent = unread_count;
+                    userNameDiv.appendChild(badge);
+                }
+            }
+        }
     }
 
     // Handle individual presence change from WebSocket
@@ -350,33 +375,40 @@ class OnlineUsersWidget {
         const statusClass = user.online ? 'online' : 'offline';
         const lastSeen = !user.online && user.last_seen ?
             `Last seen ${this.formatLastSeen(user.last_seen)}` : '';
+        const isWindowOpen = this.wsClient.openMessageWindows.has(parseInt(user.id, 10));
+        console.log(`user ${user.user_name} id=${user.id} (${typeof user.id}), windowOpen=${isWindowOpen}, mapKeys=`, [...this.wsClient.openMessageWindows.keys()]);
+        const unreadCount = isWindowOpen ? 0 : (user.unread_count || 0);
+
 
         return `
-            <li class="online-user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
-                 data-user-id="${user.id}">
-                <img src="/image/${user.profile_pic}" alt="${this.escapeHtml(user.user_name)}" 
-                     class="user-avatar-small"
-                     onerror="this.src='/image/default_pfp.jpg'">
-                <div class="user-info">
-                    <div class="user-name">
-                        ${this.escapeHtml(user.user_name)}
-                        ${isCurrentUser ? '<span class="user-badge">(you)</span>' : ''}
-                        ${user.unread_count > 0 ? `<span class="unread-badge">${user.unread_count}</span>` : ''}
-                    </div>
-                    <div class="user-status-container">
-                        <div class="user-status">
-                            <span class="status-dot ${statusClass}"></span>
-                        </div>
-                        ${lastSeen ? `<div class="last-seen">${lastSeen}</div>` : ''}
-                    </div>
+        <li class="online-user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
+             data-user-id="${user.id}">
+            <img src="/image/${user.profile_pic}" alt="${this.escapeHtml(user.user_name)}" 
+                 class="user-avatar-small"
+                 onerror="this.src='/image/default_pfp.jpg'">
+            <div class="user-info">
+                <div class="user-name">
+                    ${this.escapeHtml(user.user_name)}
+                    ${isCurrentUser ? '<span class="user-badge">(you)</span>' : ''}
+                    ${unreadCount > 0 ? `<span class="unread-badge">${unreadCount}</span>` : ''}
                 </div>
-            </li>
-        `;
+                <div class="user-status-container">
+                    <div class="user-status">
+                        <span class="status-dot ${statusClass}"></span>
+                    </div>
+                    ${lastSeen ? `<div class="last-seen">${lastSeen}</div>` : ''}
+                </div>
+            </div>
+        </li>
+    `;
     }
 
     openMessageWindow(userId) {
         const user = this.users.find(u => u.id === userId);
         if (user) {
+            user.unread_count = 0;
+            this.scheduleRender();
+
             const event = new CustomEvent('open-user-message', {
                 detail: {
                     userId: userId,

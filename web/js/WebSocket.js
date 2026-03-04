@@ -100,6 +100,9 @@ class WebSocketClient {
 
         switch (message.type) {
             // === PRESENCE AND USER LIST ===
+            case 'unread_count_update':
+                this.handleUnreadCountUpdate(message.payload);
+                break;
             case 'presence_update':
                 this.handlePresenceUpdate(message.payload);
                 this.triggerCallback('onPresenceUpdate', message.payload);
@@ -156,29 +159,35 @@ class WebSocketClient {
 
     // === PRIVATE MESSAGE HANDLING ===
 
-    openMessageWindow(userId, userName) {
-        if (this.openMessageWindows.has(userId)) {
-            const existingWindow = this.openMessageWindows.get(userId);
+    openMessageWindow(userId) {
+        const id = parseInt(userId, 10);
+
+        if (this.openMessageWindows.has(id)) {
+            const existingWindow = this.openMessageWindows.get(id);
             existingWindow.focus();
             return existingWindow;
         }
 
-        const messageWindow = new MessageWindow(userId, userName, this);
+        const msgWindow = new MessageWindow(id, userName, this);
+        msgWindow.create();
+        this.openMessageWindows.set(userId, msgWindow);
 
-        messageWindow.create();
-        this.openMessageWindows.set(userId, messageWindow);
-
-        this.unreadCounts.set(userId, 0);
+        // Reset local unread count and tell server to mark messages as read
+        this.unreadCounts.set(id, 0);
         this.updateGlobalUnreadBadge();
+        this.markMessageAsRead(id);
 
-        return messageWindow;
+        return msgWindow;
     }
 
     closeMessageWindow(userId) {
-        if (this.openMessageWindows.has(userId)) {
-            const window = this.openMessageWindows.get(userId);
+        const id = parseInt(userId, 10);
+
+        if (this.openMessageWindows.has(id)) {
+            const window = this.openMessageWindows.get(id);
             window.destroy();
-            this.openMessageWindows.delete(userId);
+            this.openMessageWindows.delete(id);
+            this.send({ type: 'get_all_users' });
         }
     }
 
@@ -192,12 +201,11 @@ class WebSocketClient {
         });
     }
 
-    markMessageAsRead(senderId, messageIds) {
+    markMessageAsRead(senderId) {
         this.send({
             type: 'mark_as_read',
             payload: {
-                sender_id: senderId,
-                message_ids: messageIds
+                sender_id: senderId
             }
         });
     }
@@ -274,6 +282,7 @@ class WebSocketClient {
     }
 
     handleUnreadMessages(payload) {
+        console.log('WebSocketClient.handleUnreadCountUpdate called with:', payload);
         if (payload.messages) {
             const unreadBySender = {};
             payload.messages.forEach(msg => {
@@ -295,30 +304,8 @@ class WebSocketClient {
 
     handleUnreadCountUpdate(payload) {
         const { user_id, unread_count } = payload;
-        // Update the user object in the local array
-        const userIndex = this.users.findIndex(u => u.id === user_id);
-        if (userIndex !== -1) {
-            this.users[userIndex].unread_count = unread_count;
-        }
-
-        // Update the badge in the DOM directly
-        const userItem = this.container?.querySelector(`[data-user-id="${user_id}"]`);
-        if (userItem) {
-            const userNameDiv = userItem.querySelector('.user-name');
-            if (userNameDiv) {
-                // Remove existing badge if any
-                const oldBadge = userNameDiv.querySelector('.unread-badge');
-                if (oldBadge) oldBadge.remove();
-
-                // Add new badge if count > 0
-                if (unread_count > 0) {
-                    const badge = document.createElement('span');
-                    badge.className = 'unread-badge';
-                    badge.textContent = unread_count;
-                    userNameDiv.appendChild(badge);
-                }
-            }
-        }
+        this.unreadCounts.set(user_id, unread_count);
+        this.updateGlobalUnreadBadge();
     }
 
     handlePriorityBoost(payload) {

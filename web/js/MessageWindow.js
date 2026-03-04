@@ -118,7 +118,7 @@ class MessageWindow {
             }, 1000);
         });
 
-        this.messagesBody.addEventListener('scroll', () => this.handleScroll());        
+        this.messagesBody.addEventListener('scroll', () => this.handleScroll());
     }
 
     // Handle scrolling with debouncing
@@ -325,21 +325,21 @@ class MessageWindow {
         if (window.currentUserId && window.currentUserId > 0) {
             return window.currentUserId;
         }
-        
+
         // Check auth-status element
         const authStatus = document.getElementById('auth-status');
         if (authStatus && authStatus.dataset.userId) {
             const id = parseInt(authStatus.dataset.userId);
             if (id > 0) return id;
         }
-        
+
         // Check current-user element
         const currentUser = document.getElementById('current-user');
         if (currentUser && currentUser.dataset.userId) {
             const id = parseInt(currentUser.dataset.userId);
             if (id > 0) return id;
         }
-        
+
         return null;
     }
 
@@ -361,31 +361,28 @@ class MessageWindow {
     }
 }
 
-function openMessageWindow(userId, userName, wsClient) {
-    const intUserId = parseInt(userId, 10);
+function openMessageWindow(userId) {
+    const user = this.users.find(u => u.id === userId);
+    if (user) {
+        user.unread_count = 0;
 
-    if (openMessageWindows[intUserId]) {
-        const existingWindow = openMessageWindows[intUserId];
-        existingWindow.focus();
-        return existingWindow;
+        this.wsClient.openMessageWindow(parseInt(userId, 10), user.user_name);
+        this.scheduleRender();
+
+        const event = new CustomEvent('open-user-message', {
+            detail: {
+                userId: userId,
+                userName: user.user_name,
+                userProfile: user.profile_pic
+            }
+        });
+        document.dispatchEvent(event);
     }
-
-    const msgWindow = new MessageWindow(intUserId, userName, wsClient);
-    msgWindow.create();
-    openMessageWindows[intUserId] = msgWindow;
-
-    return msgWindow;
 }
 
 document.addEventListener('open-user-message', (event) => {
     const { userId, userName } = event.detail;
     console.log('Opening message window for:', userName, userId);
-
-    if (window.wsClient) {
-        window.wsClient.openMessageWindow(userId, userName);
-    } else {
-        console.error('Websocket client not available');
-    }
 });
 
 if (document.readyState === 'loading') {
