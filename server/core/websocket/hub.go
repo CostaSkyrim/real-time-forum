@@ -361,11 +361,17 @@ func (h *Hub) SendNotification(userID int64) error {
 		return fmt.Errorf("user not connected: %d", userID)
 	}
 
+	_, totalCount, err := h.db.CountNotifications(nil, nil, int(userID))
+	if err != nil {
+		totalCount = 1
+	}
+
 	message := Message{
 		Type:      MsgNewNotification,
 		Timestamp: time.Now(),
-		Payload: NotificationMessage{
-			Count: 1,
+		Payload: map[string]interface{}{
+			"count":     totalCount,
+			"increment": 1,
 		},
 	}
 
