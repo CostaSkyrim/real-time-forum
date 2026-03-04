@@ -381,8 +381,7 @@ class WebSocketClient {
 
         if (!notifPage) {
             if (badge) {
-                const currentCount = parseInt(badge.textContent) || 0;
-                badge.textContent = currentCount + 1;
+                badge.textContent = payload.count;
                 badge.style.display = 'flex';
                 badge.style.alignItems = 'center';
                 badge.style.justifyContent = 'center';
