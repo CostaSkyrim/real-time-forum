@@ -87,6 +87,10 @@ class OnlineUsersWidget {
     setupListeners() {
         console.log("Setting up listeners with wsClient:", this.wsClient);
 
+        window.addEventListener('ws-visibility-changed', () => {
+            this.scheduleRender();
+        });
+
         this.wsClient.on('user_list_update', (payload) => {
             console.log("🔵 RECEIVED user_list_update:", payload);
             if (payload.users) {
@@ -377,8 +381,12 @@ class OnlineUsersWidget {
             `Last seen ${this.formatLastSeen(user.last_seen)}` : '';
         const isWindowOpen = this.wsClient.openMessageWindows.has(parseInt(user.id, 10));
         console.log(`user ${user.user_name} id=${user.id} (${typeof user.id}), windowOpen=${isWindowOpen}, mapKeys=`, [...this.wsClient.openMessageWindows.keys()]);
-        const unreadCount = isWindowOpen ? 0 : (user.unread_count || 0);
+        const isIdle = isWindowOpen && document.hidden;
+        let unreadCount = isWindowOpen && !isIdle ? 0 : (user.unread_count || 0);
 
+        const badgeHtml = unreadCount > 0
+            ? `<span class="unread-badge ${isIdle ? 'idle' : ''}">${unreadCount}</span>`
+            : '';
 
         return `
         <li class="online-user-item ${statusClass} ${isCurrentUser ? 'current-user' : ''}" 
@@ -406,7 +414,23 @@ class OnlineUsersWidget {
     openMessageWindow(userId) {
         const user = this.users.find(u => u.id === userId);
         if (user) {
+            // Zero unread in data model
             user.unread_count = 0;
+
+            const userIdStr = String(userId);
+            const userItemEl = document.querySelector(
+                `.online-user-item[data-user-id="${CSS.escape(userIdStr)}"]`
+            );
+
+            if (userItemEl) {
+                const unreadBadgeEl = userItemEl.querySelector(".unread-badge");
+                if (unreadBadgeEl) {
+                    unreadBadgeEl.textContent = "0";
+                    // since createUserItem only renders the badge when > 0, remove it
+                    unreadBadgeEl.remove();
+                }
+            }
+
             this.scheduleRender();
 
             const event = new CustomEvent('open-user-message', {

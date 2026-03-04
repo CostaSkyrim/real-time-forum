@@ -35,6 +35,12 @@ class WebSocketClient {
         const wsUrl = `${protocol}//${window.location.host}/ws?user_id=${userId}`;
         console.log('WebSocket URL:', wsUrl);
 
+        document.addEventListener('visibilitychange', () => {
+            // Tell all open widgets to re-render when tab focus changes
+            this.broadcastEvent('visibility-changed', { hidden: document.hidden });
+        });
+
+
         try {
             console.log('Creating new WebSocket instance...');
             this.socket = new window.WebSocket(wsUrl);
@@ -159,36 +165,28 @@ class WebSocketClient {
 
     // === PRIVATE MESSAGE HANDLING ===
 
-    openMessageWindow(userId) {
-        const id = parseInt(userId, 10);
-
-        if (this.openMessageWindows.has(id)) {
-            const existingWindow = this.openMessageWindows.get(id);
+    openMessageWindow(userId, userName) {
+        if (this.openMessageWindows.has(userId)) {
+            const existingWindow = this.openMessageWindows.get(userId);
             existingWindow.focus();
             return existingWindow;
         }
 
-        const msgWindow = new MessageWindow(id, userName, this);
-        msgWindow.create();
-        this.openMessageWindows.set(userId, msgWindow);
+        const messageWindow = new MessageWindow(userId, userName, this);
+        messageWindow.create();
+        this.openMessageWindows.set(userId, messageWindow);
+        this.unreadCounts.set(userId, 0);
 
-        // Reset local unread count and tell server to mark messages as read
-        this.unreadCounts.set(id, 0);
-        this.updateGlobalUnreadBadge();
-        this.markMessageAsRead(id);
-
-        return msgWindow;
+        return messageWindow;
     }
 
     closeMessageWindow(userId) {
-        const id = parseInt(userId, 10);
-
-        if (this.openMessageWindows.has(id)) {
-            const window = this.openMessageWindows.get(id);
+        if (this.openMessageWindows.has(userId)) {
+            const window = this.openMessageWindows.get(userId);
             window.destroy();
-            this.openMessageWindows.delete(id);
-            this.send({ type: 'get_all_users' });
+            this.openMessageWindows.delete(userId);
         }
+
     }
 
     sendPrivateMessage(receiverId, content) {
@@ -201,11 +199,13 @@ class WebSocketClient {
         });
     }
 
-    markMessageAsRead(senderId) {
+    markMessageAsRead(senderId, messageIds) {
+        console.log('Sending mark_as_read for sender:', senderId);
         this.send({
             type: 'mark_as_read',
             payload: {
-                sender_id: senderId
+                sender_id: senderId,
+                message_ids: messageIds
             }
         });
     }

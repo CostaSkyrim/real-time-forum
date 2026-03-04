@@ -370,6 +370,11 @@
     z-index: 9999;
 }
 
+.unread-badge.idle {
+    background-color: #888;
+    opacity: 0.6;
+}
+
 /* Typing indicator animation */
 .typing-indicator {
     display: flex;
