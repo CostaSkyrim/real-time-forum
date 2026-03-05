@@ -36,6 +36,8 @@ type Client struct {
 type Hub struct {
 	clients        map[int64]map[*Client]bool
 	onlineUsers    map[int64]time.Time
+	pendingOffline map[int64]time.Time
+	pendingMutex   sync.RWMutex
 	register       chan *Client
 	unregister     chan *Client
 	broadcast      chan Message
@@ -46,6 +48,12 @@ type Hub struct {
 	messageRepo    *MessageRepository
 	onNotifPage    map[int64]bool
 }
+
+const (
+	OfflineGracePeriod = 3 * time.Second
+	CleanupInterval    = 15 * time.Second
+	HeartbeatTimeout   = 4 * time.Second
+)
 
 var Upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
@@ -59,12 +67,13 @@ func NewHub(db *database.DataBase) *Hub {
 	hub := &Hub{
 		clients:        make(map[int64]map[*Client]bool),
 		onlineUsers:    make(map[int64]time.Time),
+		pendingOffline: make(map[int64]time.Time),
 		register:       make(chan *Client, 100),
 		unregister:     make(chan *Client, 100),
 		broadcast:      make(chan Message, 200),
 		privateMessage: make(chan Message, 200),
 		db:             db,
-		cleanupTicker:  time.NewTicker(30 * time.Second),
+		cleanupTicker:  time.NewTicker(CleanupInterval),
 		messageRepo:    NewMessageRepository(db),
 		onNotifPage:    make(map[int64]bool),
 	}
@@ -81,30 +90,68 @@ func (h *Hub) startCleanupRoutine() {
 }
 
 func (h *Hub) cleanupStaleConnections() {
-	h.mutex.Lock()
-	defer h.mutex.Unlock()
+	var staleUsers []int64
+	var expiredPending []int64
 
-	threshold := time.Now().Add(-2 * time.Minute)
+	now := time.Now()
+	staleThreshold := now.Add(-HeartbeatTimeout)
+	graceThreshold := now.Add(-OfflineGracePeriod)
 
+	h.mutex.RLock()
 	for userID, lastHeartbeat := range h.onlineUsers {
-		if lastHeartbeat.Before(threshold) {
-			log.Printf("User %d timed out, marking offline", userID)
-
-			go h.markUserOfflineInDB(userID)
-
-			delete(h.onlineUsers, userID)
-
-			h.broadcastPresenceChange(userID, false)
-
-			if clients, ok := h.clients[userID]; ok {
-				for client := range clients {
-					client.Conn.Close()
-					close(client.Send)
-				}
-				delete(h.clients, userID)
-			}
+		if lastHeartbeat.Before(staleThreshold) {
+			staleUsers = append(staleUsers, userID)
 		}
 	}
+	h.mutex.RUnlock()
+
+	for _, userID := range staleUsers {
+		h.forceUserDisconnect(userID)
+	}
+
+	h.pendingMutex.Lock()
+	for userID, disconnectTime := range h.pendingOffline {
+		if disconnectTime.Before(graceThreshold) {
+			expiredPending = append(expiredPending, userID)
+		}
+	}
+	h.pendingMutex.Unlock()
+
+	for _, userID := range expiredPending {
+		h.forceUserDisconnect(userID)
+		h.pendingMutex.Lock()
+		delete(h.pendingOffline, userID)
+		h.pendingMutex.Unlock()
+	}
+}
+
+func (h *Hub) forceUserDisconnect(userID int64) {
+	h.mutex.RLock()
+	clients, hasClients := h.clients[userID]
+	clientCount := 0
+	if hasClients {
+		clientCount = len(clients)
+	}
+	h.mutex.RUnlock()
+
+	if clientCount > 0 {
+		log.Printf("User %d reconnected", userID)
+		h.pendingMutex.Lock()
+		delete(h.pendingOffline, userID)
+		h.pendingMutex.Unlock()
+		return
+	}
+
+	h.mutex.Lock()
+	delete(h.onlineUsers, userID)
+	h.mutex.Unlock()
+
+	h.pendingMutex.Lock()
+	delete(h.pendingOffline, userID)
+	h.pendingMutex.Unlock()
+
+	go h.markUserOfflineInDB(userID)
+	h.broadcastPresenceChange(userID, false)
 }
 
 func (h *Hub) RegisterClient(client *Client) {
@@ -240,6 +287,17 @@ func (h *Hub) handleUserRegistration(userID int64) {
 }
 
 func (h *Hub) handleClientRegistration(client *Client) {
+	h.mutex.RLock()
+	_, wasOnline := h.onlineUsers[client.UserID]
+	h.mutex.RUnlock()
+
+	h.pendingMutex.Lock()
+	if _, pending := h.pendingOffline[client.UserID]; pending {
+		log.Printf("Connection maintained for user %d", client.UserID)
+		delete(h.pendingOffline, client.UserID)
+	}
+	h.pendingMutex.Unlock()
+
 	h.mutex.Lock()
 	if _, ok := h.clients[client.UserID]; !ok {
 		h.clients[client.UserID] = make(map[*Client]bool)
@@ -252,7 +310,9 @@ func (h *Hub) handleClientRegistration(client *Client) {
 
 	go h.markUserOnlineInDB(client.UserID)
 
-	h.broadcastPresenceChange(client.UserID, true)
+	if !wasOnline {
+		h.broadcastPresenceChange(client.UserID, true)
+	}
 
 	// Send all users with their presence status
 	h.sendAllUsersWithPresence(client.UserID)
@@ -277,23 +337,15 @@ func (h *Hub) handleClientUnregistration(client *Client) {
 		}
 
 		if len(clients) == 0 {
-			delete(h.clients, userID)
-			delete(h.onlineUsers, userID)
-			log.Printf("No more clients for user %d, removed from maps", userID)
+			log.Printf("Starting grace period for user %d", userID)
+
+			h.pendingMutex.Lock()
+			h.pendingOffline[userID] = time.Now()
+			h.pendingMutex.Unlock()
 		}
 	}
 
 	h.mutex.Unlock()
-
-	h.mutex.RLock()
-	_, hasClients := h.clients[userID]
-	h.mutex.RUnlock()
-
-	if !hasClients {
-		log.Printf("User %d has no clients left, marking offline", userID)
-		go h.markUserOfflineInDB(userID)
-		h.broadcastPresenceChange(userID, false)
-	}
 }
 
 func (h *Hub) handleBroadcast(message Message) {
@@ -912,6 +964,14 @@ func (c *Client) ReadPump() {
 
 		c.Hub.mutex.Lock()
 		c.Hub.onlineUsers[c.UserID] = time.Now()
+
+		c.Hub.pendingMutex.Lock()
+		if _, pending := c.Hub.pendingOffline[c.UserID]; pending {
+			log.Printf("User %d heartbeat received", c.UserID)
+			delete(c.Hub.pendingOffline, c.UserID)
+		}
+		c.Hub.pendingMutex.Unlock()
+
 		c.Hub.mutex.Unlock()
 
 		go c.Hub.updateUserLastSeen(c.UserID)
@@ -937,6 +997,14 @@ func (c *Client) ReadPump() {
 		case MsgPing:
 			c.Hub.mutex.Lock()
 			c.Hub.onlineUsers[c.UserID] = time.Now()
+
+			c.Hub.pendingMutex.Lock()
+			if _, pending := c.Hub.pendingOffline[c.UserID]; pending {
+				log.Printf("User %d ping received", c.UserID)
+				delete(c.Hub.pendingOffline, c.UserID)
+			}
+			c.Hub.pendingMutex.Unlock()
+
 			c.Hub.mutex.Unlock()
 
 			go c.Hub.updateUserLastSeen(c.UserID)
@@ -946,6 +1014,14 @@ func (c *Client) ReadPump() {
 		case MsgHeartbeat:
 			c.Hub.mutex.Lock()
 			c.Hub.onlineUsers[c.UserID] = time.Now()
+
+			c.Hub.pendingMutex.Lock()
+			if _, pending := c.Hub.pendingOffline[c.UserID]; pending {
+				log.Printf("User %d heartbeat received", c.UserID)
+				delete(c.Hub.pendingOffline, c.UserID)
+			}
+			c.Hub.pendingMutex.Unlock()
+
 			c.Hub.mutex.Unlock()
 
 			go c.Hub.updateUserLastSeen(c.UserID)
