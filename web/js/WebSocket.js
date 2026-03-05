@@ -172,6 +172,11 @@ class WebSocketClient {
             return existingWindow;
         }
 
+        if (this.openMessageWindows.size > 0) {
+            const oldestUserId = this.openMessageWindow.keys().next().value;
+            this.closeMessageWindow(oldestUserId);
+        }
+
         const messageWindow = new MessageWindow(userId, userName, this);
         messageWindow.create();
         this.openMessageWindows.set(userId, messageWindow);

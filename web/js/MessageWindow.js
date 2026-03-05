@@ -149,12 +149,18 @@ class MessageWindow {
             this.hasMore = data.messages?.length === this.limit;
             this.render();
             this.scrollToBottom();
+            this.markAsRead();
         } catch (error) {
             console.error('Failed to load conversation:', error);
             this.messagesList.innerHTML = '<div class="error-message">Failed to load messages</div>';
         } finally {
             this.isLoading = false;
         }
+    }
+
+    markAsRead() {
+        if (!this.wsClient) return;
+        this.wsClient.markMessageAsRead(this.userId);
     }
 
     // Pagination
@@ -234,6 +240,7 @@ class MessageWindow {
             this.messages.push(message);
             this.render();
             this.scrollToBottom();
+            this.markAsRead();
         }
     }
 

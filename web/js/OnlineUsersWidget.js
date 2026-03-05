@@ -380,7 +380,6 @@ class OnlineUsersWidget {
         const lastSeen = !user.online && user.last_seen ?
             `Last seen ${this.formatLastSeen(user.last_seen)}` : '';
         const isWindowOpen = this.wsClient.openMessageWindows.has(parseInt(user.id, 10));
-        console.log(`user ${user.user_name} id=${user.id} (${typeof user.id}), windowOpen=${isWindowOpen}, mapKeys=`, [...this.wsClient.openMessageWindows.keys()]);
         const isIdle = isWindowOpen && document.hidden;
         let unreadCount = isWindowOpen && !isIdle ? 0 : (user.unread_count || 0);
 
