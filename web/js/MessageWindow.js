@@ -39,10 +39,10 @@ class MessageWindow {
                 </div>
                 <div class="message-window-body">
                     <div class="message-list"></div>
+                </div>
                     <div class="typing-indicator" style="display: none;">
                         <span></span><span></span><span></span> typing...
                     </div>
-                </div>
                 <div class="message-window-footer">
                     <input 
                         type="text" 
